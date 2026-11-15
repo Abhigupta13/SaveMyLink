@@ -64,7 +64,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title={step === 'email' ? 'Forgot password?' : 'Enter the code'}
-      sub={step === 'email' ? 'We’ll email you a 6-digit code.' : <>Sent to <strong style={{ color: 'var(--text-primary)' }}>{email}</strong> · expires in 10 minutes.</>}
+      sub={step === 'email' ? 'We’ll email you a 6-digit code.' : <>Sent to <strong className="auth-addr">{email}</strong><span className="auth-addr-meta">Expires in 10 minutes.</span></>}
     >
         {step === 'email' ? (
           <>

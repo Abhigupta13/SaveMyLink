@@ -162,7 +162,7 @@ export default function BulkImportModal({ isOpen, onClose, inline = false }: { i
 
   return (
     <div className={inline ? '' : 'modal-overlay'} onClick={inline ? undefined : handleClose}>
-      <div className={inline ? 'card' : 'modal-content'} onClick={e => e.stopPropagation()} style={inline ? undefined : { maxWidth: '500px' }}
+      <div className={inline ? 'card' : 'modal-content'} onClick={e => e.stopPropagation()}
         {...(inline ? {} : { ...dialogProps, 'aria-label': 'Import links' })}>
         {!inline && (<div className="modal-header">
           <h2 className="modal-title">Bulk Import Links</h2>

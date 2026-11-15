@@ -136,9 +136,8 @@ export default function SmsSaveReviewSheet({
         role="dialog"
         aria-labelledby="sms-review-title"
         onClick={e => e.stopPropagation()}
-        style={{ maxHeight: '90vh', overflow: 'auto' }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
+        <div className="sheet-head">
           <div>
             <h2 id="sms-review-title" className="modal-title" style={{ margin: 0 }}>
               Save as {kindLabel}
@@ -254,7 +253,7 @@ export default function SmsSaveReviewSheet({
           </>
         )}
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+        <div className="modal-actions" style={{ marginTop: 18, justifyContent: 'flex-start' }}>
           <button type="button" className="btn secondary" onClick={onCancel} disabled={saving}>
             Cancel
           </button>

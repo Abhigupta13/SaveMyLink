@@ -293,7 +293,7 @@ export default function AddExpenseModal({
                 This month · All time
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+            <div className="expense-cats">
               {categoryOptions.map((cat) => {
                 const isSelected = category === cat.value;
                 const totals = totalsLabel(cat.value);
@@ -321,7 +321,7 @@ export default function AddExpenseModal({
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <span>{cat.icon}</span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '72px' }}>
+                      <span className="expense-cat-label">
                         {cat.label.split(' ')[0]}
                       </span>
                     </span>
@@ -401,7 +401,7 @@ export default function AddExpenseModal({
 
 
           {/* Submit Action */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '8px' }}>
+          <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
             {initialData ? (
               <button
                 type="button"

@@ -196,11 +196,10 @@ export default function ImportExpensesModal({
   return (
     <div className="modal-overlay" onClick={handleClose}>
       <div
-        className="modal-content"
+        className="modal-content wide"
         onClick={(e) => e.stopPropagation()}
         {...dialogProps}
         aria-label="Import expenses from file"
-        style={{ maxWidth: '560px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
       >
         <div className="modal-header">
           <h2 className="modal-title">Import from file</h2>
@@ -209,7 +208,7 @@ export default function ImportExpensesModal({
           </button>
         </div>
 
-        <div style={{ padding: '0 4px 16px', overflowY: 'auto', flex: 1 }}>
+        <div>
           {step === 'done' && importResult ? (
             <div style={{ textAlign: 'center', padding: '24px 8px' }}>
               <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>✓</div>
@@ -407,37 +406,32 @@ export default function ImportExpensesModal({
                     {drafts.map((d, i) => (
                       <div
                         key={i}
-                        className="card"
+                        className="card import-row"
                         style={{
-                          padding: '12px',
-                          display: 'grid',
-                          gap: '8px',
                           borderLeft: `3px solid ${d.flow === 'in' ? 'var(--accent-text-success, #16a34a)' : 'var(--accent-text-danger, #ef4444)'}`,
                         }}
                       >
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <input
-                            type="text"
-                            value={d.title}
-                            disabled={step === 'importing'}
-                            onChange={(e) => updateDraft(i, { title: e.target.value })}
-                            className="field"
-                            style={{ flex: 1, fontWeight: 700 }}
-                            placeholder="Title"
-                          />
-                          <button
-                            type="button"
-                            className="icon-btn danger"
-                            disabled={step === 'importing'}
-                            onClick={() => removeDraft(i)}
-                            title="Remove"
-                            aria-label="Remove row"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                        <input
+                          type="text"
+                          value={d.title}
+                          disabled={step === 'importing'}
+                          onChange={(e) => updateDraft(i, { title: e.target.value })}
+                          className="field import-title"
+                          style={{ fontWeight: 700 }}
+                          placeholder="Title"
+                        />
+                        <button
+                          type="button"
+                          className="icon-btn danger import-remove"
+                          disabled={step === 'importing'}
+                          onClick={() => removeDraft(i)}
+                          title="Remove"
+                          aria-label="Remove row"
+                        >
+                          <Trash2 size={14} />
+                        </button>
 
-                        <div className="segmented" role="radiogroup" aria-label="Money direction" style={{ display: 'flex', gap: '6px' }}>
+                        <div className="segmented import-flow" role="radiogroup" aria-label="Money direction">
                           {(['out', 'in'] as ExpenseFlow[]).map((f) => (
                             <button
                               key={f}
@@ -460,7 +454,7 @@ export default function ImportExpensesModal({
                           ))}
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', alignItems: 'center' }}>
+                        <div className="import-amount">
                           <input
                             type="number"
                             step="any"
@@ -470,8 +464,10 @@ export default function ImportExpensesModal({
                             onChange={(e) => updateDraft(i, { amount: Math.abs(parseFloat(e.target.value) || 0) })}
                             className="field"
                             placeholder="Amount"
+                            aria-label="Amount"
                           />
                           <span
+                            className="import-amount-sign"
                             style={{
                               fontWeight: 900,
                               fontSize: '0.95rem',
@@ -488,23 +484,26 @@ export default function ImportExpensesModal({
                           value={d.date}
                           disabled={step === 'importing'}
                           onChange={(e) => updateDraft(i, { date: e.target.value })}
-                          className="field"
+                          className="field import-date"
+                          aria-label="Date"
                         />
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                        <div className="import-pair">
                           <input
                             type="text"
                             value={d.merchant || ''}
                             disabled={step === 'importing'}
                             onChange={(e) => updateDraft(i, { merchant: e.target.value })}
-                            className="field"
+                            className="field import-merchant"
                             placeholder="Merchant (optional)"
+                            aria-label="Merchant"
                           />
                           <select
                             value={d.category}
                             disabled={step === 'importing'}
                             onChange={(e) => updateDraft(i, { category: e.target.value as ExpenseCategory })}
-                            className="field"
+                            className="field import-category"
+                            aria-label="Category"
                           >
                             {categoryOptionsForFlow(d.flow).map((c) => (
                               <option key={c.value} value={c.value}>
@@ -519,15 +518,16 @@ export default function ImportExpensesModal({
                           value={d.notes || ''}
                           disabled={step === 'importing'}
                           onChange={(e) => updateDraft(i, { notes: e.target.value })}
-                          className="field"
+                          className="field import-notes"
                           placeholder="Notes (optional)"
+                          aria-label="Notes"
                           style={{ fontSize: '0.85rem' }}
                         />
                       </div>
                     ))}
                   </div>
 
-                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                  <div className="modal-actions">
                     <button type="button" onClick={handleClose} disabled={step === 'importing'} style={{ padding: '9px 16px', borderRadius: '12px', border: '1px solid var(--border-color)', background: 'transparent', fontWeight: 700, cursor: 'pointer' }}>
                       Cancel
                     </button>

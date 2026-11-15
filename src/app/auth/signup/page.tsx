@@ -100,7 +100,7 @@ function SignupForm() {
   };
 
   if (step === 'code') return (
-    <AuthShell title="Confirm your email" sub={<>We sent a 6-digit code to <strong style={{ color: 'var(--text-primary)' }}>{email}</strong> · expires in 10 minutes.</>}>
+    <AuthShell title="Confirm your email" sub={<>We sent a 6-digit code to <strong className="auth-addr">{email}</strong><span className="auth-addr-meta">Expires in 10 minutes.</span></>}>
 
         {banner && <div className="auth-banner success"><CheckCircle2 size={16} /> {banner}</div>}
         {devCode && <div className="auth-banner success" style={{ letterSpacing: '0.2em', fontWeight: 800 }}>{devCode}</div>}

@@ -26,7 +26,7 @@ import { useRouter } from 'next/navigation';
  *   4. On Home           → let the app close, like every other Android app.
  */
 /** Every dismissable layer, topmost last in the DOM. Each closes on an overlay click. */
-const OVERLAYS = '.modal-overlay, .confirm-overlay, .sheet-overlay';
+const OVERLAYS = '.modal-overlay, .confirm-overlay, .sheet-overlay, .modal-backdrop';
 
 export default function BackButtonListener() {
   const router = useRouter();

@@ -122,6 +122,7 @@ export default function AddLinkForm({ initialUrl, initialTitle, categories: init
         />
       </div>
 
+      <div className="modal-split">
       {(url && (isFetchingMetadata || previewMetadata)) && (
         <div className="modal-preview-container">
           {isFetchingMetadata ? (
@@ -135,7 +136,7 @@ export default function AddLinkForm({ initialUrl, initialTitle, categories: init
                the person here is confirmation of what was found, so the title stands on its own. */
             previewMetadata.image ? (
               <div className="preview-content-box" style={{
-                position: 'relative', width: '100%', height: '180px', background: 'var(--bg-tertiary)', borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--border-color)'
+                position: 'relative', width: '100%', height: '100%', minHeight: '140px', background: 'var(--bg-tertiary)', borderRadius: '20px', overflow: 'hidden', border: '1px solid var(--border-color)'
               }}>
                 <img src={previewMetadata.image} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <div style={{
@@ -155,6 +156,7 @@ export default function AddLinkForm({ initialUrl, initialTitle, categories: init
         </div>
       )}
 
+      <div className="modal-split-fields">
       <div className="category-selector">
         <p style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>Store in</p>
         <div className="popular-categories" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -205,16 +207,20 @@ export default function AddLinkForm({ initialUrl, initialTitle, categories: init
         />
       </div>
 
-      <div className="input-group" style={{ marginBottom: '24px' }}>
+      <div className="input-group">
         <label className="switch-container">
           <div className="switch"><input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} /><span className="slider round"></span></div>
           <span className="switch-label" style={{ fontWeight: 600 }}>Internal Safe 🔒</span>
         </label>
       </div>
+      </div>
+      </div>
 
-      <button type="submit" className="btn-primary" disabled={isLoading} style={{ width: '100%', height: '56px', borderRadius: '18px', fontWeight: 800 }}>
-        {isLoading ? 'Saving...' : 'Secure to Vault'}
-      </button>
+      <div className="modal-actions">
+        <button type="submit" className="btn-primary" disabled={isLoading} style={{ width: '100%', height: '56px', borderRadius: '18px', fontWeight: 800 }}>
+          {isLoading ? 'Saving...' : 'Secure to Vault'}
+        </button>
+      </div>
     </form>
   );
 }

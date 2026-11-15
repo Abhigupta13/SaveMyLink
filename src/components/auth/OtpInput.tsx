@@ -50,6 +50,7 @@ export default function OtpInput({ value, onChange, invalid }: { value: string; 
           onChange={e => handleChange(i, e.target.value)}
           onKeyDown={e => handleKey(i, e)}
           onFocus={e => e.target.select()}
+          size={1}
           aria-label={`Digit ${i + 1}`}
           autoFocus={i === 0}
         />

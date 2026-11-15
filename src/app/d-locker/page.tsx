@@ -354,45 +354,49 @@ export default function DLockerPage() {
 
       {isAddingDoc && (
         <div className="modal-overlay" onClick={() => setIsAddingDoc(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '440px' }}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">Add to Digi Locker</h2>
               <button className="modal-close" onClick={() => setIsAddingDoc(false)} aria-label="Close">&times;</button>
             </div>
 
             <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '14px' }}>
-              <div>
-                {/* htmlFor + id on every field in this form. They were siblings in a plain div with
-                    no association, so each input announced as unlabelled and tapping the caption
-                    did not focus it. feedback-inbox/page.tsx uses this same class correctly. */}
-                <label className="field-label" htmlFor="doc-name">Document name</label>
-                <input className="field" id="doc-name" type="text" placeholder="e.g. My Resume, Passport Copy"
-                  value={docName} onChange={(e) => setDocName(e.target.value)} required autoFocus />
-                {docName && docName === autoNamed.current && (
-                  <span className="field-hint">Taken from the file — edit it if you like.</span>
-                )}
-              </div>
-
-              <div>
-                <label className="field-label" htmlFor="doc-folder">Folder</label>
-                {/* Native datalist: pick an existing folder or type a new one — that is how a folder gets created */}
-                <input className="field" id="doc-folder" type="text" list="folder-options" placeholder="Personal, Taxes, Passport…"
-                  value={docFolder} onChange={(e) => setDocFolder(e.target.value)} />
-              </div>
-
-              {projects.length > 0 && (
+              <div className="modal-pair">
                 <div>
-                  <label className="field-label" htmlFor="doc-project">Share with a project</label>
-                  <select className="field" id="doc-project" value={docProject} onChange={(e) => setDocProject(e.target.value)}>
-                    <option value="">Just me</option>
-                    {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-                  </select>
+                  {/* htmlFor + id on every field in this form. They were siblings in a plain div with
+                      no association, so each input announced as unlabelled and tapping the caption
+                      did not focus it. feedback-inbox/page.tsx uses this same class correctly. */}
+                  <label className="field-label" htmlFor="doc-name">Document name</label>
+                  <input className="field" id="doc-name" type="text" placeholder="e.g. My Resume, Passport Copy"
+                    value={docName} onChange={(e) => setDocName(e.target.value)} required autoFocus />
+                  {docName && docName === autoNamed.current && (
+                    <span className="field-hint">Taken from the file — edit it if you like.</span>
+                  )}
                 </div>
-              )}
 
-              {/* Under the project select, which is the control that takes it away. */}
-              <PrivateToggle value={docPrivate} onChange={setDocPrivate}
-                groupName={projects.find(p => p._id === docProject)?.name} />
+                <div>
+                  <label className="field-label" htmlFor="doc-folder">Folder</label>
+                  {/* Native datalist: pick an existing folder or type a new one — that is how a folder gets created */}
+                  <input className="field" id="doc-folder" type="text" list="folder-options" placeholder="Personal, Taxes, Passport…"
+                    value={docFolder} onChange={(e) => setDocFolder(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="modal-pair">
+                {projects.length > 0 && (
+                  <div>
+                    <label className="field-label" htmlFor="doc-project">Share with a project</label>
+                    <select className="field" id="doc-project" value={docProject} onChange={(e) => setDocProject(e.target.value)}>
+                      <option value="">Just me</option>
+                      {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
+                    </select>
+                  </div>
+                )}
+
+                {/* Beside the project select, which is the control that takes it away. */}
+                <PrivateToggle value={docPrivate} onChange={setDocPrivate}
+                  groupName={projects.find(p => p._id === docProject)?.name} />
+              </div>
 
               <div className="seg-group">
                 {(['file', 'link'] as const).map(t => (
@@ -422,10 +426,12 @@ export default function DLockerPage() {
                 </div>
               )}
 
-              <button type="submit" className="btn-primary" disabled={isUploading}
-                style={{ height: '46px', borderRadius: '14px', fontWeight: 800, marginTop: '4px' }}>
-                {isUploading ? 'Uploading…' : 'Save to locker'}
-              </button>
+              <div className="modal-actions">
+                <button type="submit" className="btn-primary" disabled={isUploading}
+                  style={{ height: '46px', borderRadius: '14px', fontWeight: 800, width: '100%' }}>
+                  {isUploading ? 'Uploading…' : 'Save to locker'}
+                </button>
+              </div>
             </form>
           </div>
         </div>

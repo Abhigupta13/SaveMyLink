@@ -1381,46 +1381,54 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
 
         {renameOpen && (
           <div className="modal-overlay" onClick={() => { setRenameOpen(false); setRenaming(project.name); }}>
-            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '420px' }}>
+            <div className="modal-content compact" onClick={e => e.stopPropagation()}>
               <div className="modal-header">
                 <h2 className="modal-title">Rename group</h2>
                 <button className="modal-close" onClick={() => { setRenameOpen(false); setRenaming(project.name); }} aria-label="Close"><X size={22} /></button>
               </div>
-              <input className="field" value={renaming} autoFocus aria-label="Group name"
-                onChange={e => setRenaming(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') handleRename(); }} />
-              <button className="btn-primary" onClick={handleRename} disabled={!renaming.trim()}
-                style={{ marginTop: '12px', padding: '12px 26px', borderRadius: '14px', fontWeight: 800, width: '100%' }}>
-                Rename
-              </button>
+              <div>
+                <input className="field" value={renaming} autoFocus aria-label="Group name"
+                  onChange={e => setRenaming(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleRename(); }} />
+                <div className="modal-actions">
+                  <button className="btn-primary" onClick={handleRename} disabled={!renaming.trim()}
+                    style={{ padding: '12px 26px', borderRadius: '14px', fontWeight: 800, width: '100%' }}>
+                    Rename
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {editing && (
           <div className="modal-overlay" onClick={() => setEditing(null)}>
-            <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px' }}>
+            <div className="modal-content" onClick={e => e.stopPropagation()}>
               <div className="modal-header">
                 <h2 className="modal-title">Edit task</h2>
                 <button className="modal-close" onClick={() => setEditing(null)} aria-label="Close"><X size={22} /></button>
               </div>
               <div style={{ display: 'grid', gap: '10px' }}>
                 <input className="field" value={draft.title} onChange={e => setDraft(d => ({ ...d, title: e.target.value }))} placeholder="Task" aria-label="Task" />
-                <textarea className="field" rows={4} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
+                <textarea className="field" rows={3} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
                   placeholder="Description — details, checklist, links…" aria-label="Description" style={{ resize: 'vertical', lineHeight: 1.5 }} />
-                <label htmlFor="wk-due" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Due</label>
-                <input id="wk-due" className="field" type="datetime-local" value={draft.dueAt} onChange={e => setDraft(d => ({ ...d, dueAt: e.target.value }))}
-                  style={{ color: draft.dueAt ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
-                {/* No deadline, nothing to be reminded about */}
-                {draft.dueAt && <ReminderPicker id="wk-remind" value={draft.reminder}
-                  onChange={next => setDraft(d => ({ ...d, reminder: next }))} />}
+                <div className="modal-pair">
+                  <div>
+                    <label htmlFor="wk-due" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Due</label>
+                    <input id="wk-due" className="field" type="datetime-local" value={draft.dueAt} onChange={e => setDraft(d => ({ ...d, dueAt: e.target.value }))}
+                      style={{ color: draft.dueAt ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
+                  </div>
+                  {/* No deadline, nothing to be reminded about */}
+                  {draft.dueAt && <ReminderPicker id="wk-remind" value={draft.reminder}
+                    onChange={next => setDraft(d => ({ ...d, reminder: next }))} />}
+                </div>
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                   Assigned to <span style={{ fontWeight: 600, color: 'var(--text-tertiary)' }}>— anyone tapped can tick it off</span>
                 </span>
                 <AssigneePicker id="wk-assignee" myEmail={myEmail} labelOf={nameOf} value={draft.assigneeEmails}
                   onChange={next => setDraft(d => ({ ...d, assigneeEmails: next }))}
                   options={[...new Set([...memberOptions, ...draft.assigneeEmails].filter(Boolean))]} />
-                <div style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', marginTop: '6px' }}>
+                <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
                   {isOwner ? (
                     <button className="icon-btn danger" title="Delete task"
                       onClick={async () => { if (await confirm({ title: 'Delete this task?', danger: true, confirmLabel: 'Delete' })) { handleDelete(editing._id); setEditing(null); } }}>

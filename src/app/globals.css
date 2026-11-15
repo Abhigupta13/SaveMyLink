@@ -825,32 +825,58 @@ select.category-select {
    editing the scrim. Removed; the live definition is the one near .card-status. */
 
 .modal-content {
+  --modal-pad: 24px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-  padding: 24px;
+  padding: 0;
   width: 90%;
   max-width: 500px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
   /* Without a vertical bound, a modal taller than the viewport is centred and then clipped at BOTH
      ends, with no way to reach either — the tasks edit modal (title, description, due, reminder,
      project, assignee, privacy, actions) runs well past 600px, so on a 360x640 phone with the
      keyboard up its Save button was simply unreachable. svh rather than vh because the small
-     viewport is the one that survives the browser chrome and the soft keyboard. Same pattern as
-     .sheet and .preview-shell, which already got this right. */
+     viewport is the one that survives the browser chrome and the soft keyboard. The header stays
+     put; the last child scrolls. On a PC the same box is wider (see the 900px rule). */
   max-height: min(86svh, 720px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
 }
 
 .modal-header {
+  flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin: 0;
+  padding: var(--modal-pad) var(--modal-pad) 8px;
+  background: var(--bg-secondary);
+  z-index: 2;
+}
+
+/* Siblings under the header (a tab row, a one-line intro) stay visible. The last sibling scrolls. */
+.modal-content > :not(.modal-header) {
+  padding-left: var(--modal-pad);
+  padding-right: var(--modal-pad);
+}
+.modal-content > :not(.modal-header):not(:last-child) {
+  flex: 0 0 auto;
+}
+.modal-content > :last-child:not(.modal-header) {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 8px;
+  padding-bottom: var(--modal-pad);
+}
+.modal-content > :last-child:not(.modal-header):has(> .modal-actions, > .modal-footer, > .suggest-actions) {
+  padding-bottom: 0;
 }
 
 .modal-title {
@@ -880,6 +906,34 @@ select.category-select {
 .modal-form .input-group select {
   width: 100%;
 }
+
+/* Phone: one column. PC (900px) turns .modal-split and .modal-pair into rows. */
+.modal-split { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.modal-split-fields { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.modal-pair { display: grid; gap: 12px; min-width: 0; }
+.expense-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.expense-cat-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 72px; }
+
+.import-row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title remove"
+    "flow flow"
+    "amount amount"
+    "date date"
+    "pair pair"
+    "notes notes";
+}
+.import-title { grid-area: title; min-width: 0; }
+.import-remove { grid-area: remove; justify-self: end; }
+.import-flow { grid-area: flow; }
+.import-amount { grid-area: amount; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.import-date { grid-area: date; }
+.import-pair { grid-area: pair; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.import-date, .import-flow, .import-merchant, .import-category, .import-notes { min-width: 0; }
+.import-notes { grid-area: notes; }
 
 @media (max-width: 768px) {
   .app-header {
@@ -1418,6 +1472,20 @@ input:checked + .slider:before {
   gap: 12px;
 }
 
+/* Close and the primary action stay on screen when the body scrolls, including with the keyboard up. */
+.modal-content .modal-footer,
+.modal-content .modal-actions,
+.modal-content .suggest-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--bg-secondary);
+  margin-left: calc(var(--modal-pad) * -1);
+  margin-right: calc(var(--modal-pad) * -1);
+  padding: 12px var(--modal-pad) var(--modal-pad);
+}
+.modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
 .btn-danger {
   background: color-mix(in srgb, var(--danger-color) 10%, transparent);
   color: var(--danger-color);
@@ -1444,9 +1512,7 @@ input:checked + .slider:before {
 
 /* Mobile adjustments */
 @media (max-width: 768px) {
-  .modal-content {
-    padding: 16px;
-  }
+  .modal-content { --modal-pad: 16px; }
 }
 /* Landing Page */
 /* Custom Toggle Switch */
@@ -2757,10 +2823,13 @@ main:has(> .auth-shell) { margin-left: 0 !important; padding: 0 !important; }
 body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
 .auth-shell { min-height: 100svh; display: grid; grid-template-columns: 1fr; background: var(--bg-color); }
 .auth-side { display: none; }
-.auth-main { display: flex; flex-direction: column; align-items: center; padding: 20px 16px 60px; }
+.auth-main { display: flex; flex-direction: column; align-items: center; width: 100%; min-width: 0; padding: 20px 16px 60px; }
 .auth-brand { display: inline-flex; align-self: flex-start; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; color: var(--text-primary); margin-bottom: 28px; }
 .auth-brand .logo-light { font-size: inherit; font-weight: 500; color: var(--text-tertiary); -webkit-text-fill-color: currentColor; margin-left: 0.3em; }
-.auth-box { width: 100%; max-width: 400px; }
+/* min-width: 0 lets a long email or the code boxes shrink the column instead of
+   pushing it past the phone. The body hides overflow, so that extra width used to
+   clip the right edge — the last code box, the end of the banner, and the eye. */
+.auth-box { width: 100%; max-width: 400px; min-width: 0; }
 .auth-h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; font-variation-settings: 'opsz' 48, 'SOFT' 50; color: var(--text-primary); margin: 0 0 6px; }
 @media (min-width: 900px) {
   .auth-shell { grid-template-columns: minmax(360px, 46%) 1fr; }
@@ -2778,7 +2847,9 @@ body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
   .auth-side-nos li + li { margin-top: 8px; }
   .auth-side-nos b { color: #ffd9c7; font-weight: 700; }
 }
-.auth-sub { color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 24px; }
+.auth-sub { color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 24px; overflow-wrap: anywhere; }
+.auth-addr { color: var(--text-primary); overflow-wrap: anywhere; }
+.auth-addr-meta { display: block; margin-top: 2px; }
 .auth-field { margin-bottom: 14px; }
 .auth-label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
 .auth-label-row label { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); }
@@ -2786,9 +2857,16 @@ body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
 .auth-field .field { height: 46px; }
 .auth-field .field.invalid { border-color: var(--danger-color); }
 .auth-field-error { display: block; margin-top: 5px; font-size: 0.75rem; font-weight: 600; color: var(--danger-color); }
-.auth-eye { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-tertiary); cursor: pointer; padding: 4px; display: flex; }
+.auth-eye {
+  position: absolute; z-index: 2; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0;
+}
 .auth-eye:hover { color: var(--text-primary); }
-.auth-banner { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px; }
+/* The message is the second track, and minmax(0, 1fr) is what lets it wrap.
+   A flex row treated that text as min-content, so a long sentence ran off the phone. */
+.auth-banner { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; max-width: 100%; padding: 11px 14px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px; overflow-wrap: anywhere; }
+.auth-banner svg { margin-top: 2px; }
 .auth-banner.error { background: color-mix(in srgb, var(--danger-color) 10%, transparent); color: var(--danger-color); border: 1px solid color-mix(in srgb, var(--danger-color) 25%, transparent); }
 .auth-banner.success { background: color-mix(in srgb, var(--success-color) 10%, transparent); color: var(--success-color); border: 1px solid color-mix(in srgb, var(--success-color) 25%, transparent); }
 .auth-submit { width: 100%; height: 48px; border-radius: 14px; font-weight: 800; margin-top: 6px; }
@@ -2844,8 +2922,10 @@ body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
 @media (min-width: 768px) { main { padding-top: 20px; } }
 
 /* OTP input */
-.otp-row { display: flex; gap: 8px; }
-.otp-box { flex: 1; min-width: 0; height: 54px; text-align: center; font-size: 1.3rem; font-weight: 800; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; outline: none; transition: var(--transition); font-family: inherit; }
+.otp-row { display: flex; gap: 8px; width: 100%; min-width: 0; }
+/* width: 0 beats the input's own minimum (about 20 characters). Without it the six
+   boxes force the form wider than a phone, and the eye on the password field goes with it. */
+.otp-box { flex: 1 1 0; width: 0; min-width: 0; height: 54px; padding: 0; text-align: center; font-size: 1.3rem; font-weight: 800; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; outline: none; transition: var(--transition); font-family: inherit; }
 .otp-box:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent); }
 .otp-box.invalid { border-color: var(--danger-color); }
 @media (max-width: 380px) { .otp-row { gap: 6px; } .otp-box { height: 48px; font-size: 1.1rem; } }
@@ -2943,7 +3023,10 @@ body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
 .doc-card { cursor: pointer; }
 
 .preview-shell { width: min(920px, 100%); max-height: 88vh; display: flex; flex-direction: column; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 20px; overflow: hidden; box-shadow: 0 26px 70px rgba(0,0,0,0.6); }
-.preview-bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border-color); }
+@media (min-width: 1200px) {
+  .preview-shell { width: min(1120px, calc(100vw - 64px)); }
+}
+.preview-bar { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border-color); }
 .preview-name { flex: 1; min-width: 0; font-weight: 800; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--bg-color); padding: 12px; }
 .preview-body img, .preview-body video { max-width: 100%; max-height: 74vh; object-fit: contain; border-radius: 10px; }
@@ -3713,10 +3796,13 @@ a.set-row:hover, button.set-row:hover, label.set-row:hover { background: var(--b
 .theme-item.on { color: var(--accent-text); }
 
 /* ---------- Bottom sheet -------------------------------------------------------------------
-   Anchored to the bottom edge at every width: this is a thumb control and the Android webview is
-   the case it exists for. Above the bottom nav (z 1000) and below the shared confirm dialog
-   (z 6000), because "Log out?" is now asked from inside it. */
-.sheet-overlay {
+   Phone: anchored to the bottom edge. This is a thumb control and the Android webview is the
+   case it exists for. From 900px up it becomes a centered dialog — a sheet glued to the bottom
+   of a monitor wastes the screen and then scrolls.
+   Above the bottom nav (z 1000) and below the shared confirm dialog (z 6000), because "Log out?"
+   is asked from inside it. .modal-backdrop is the SMS review overlay; it had no rules of its own. */
+.sheet-overlay,
+.modal-backdrop {
   position: fixed; inset: 0; z-index: 5900;
   background: rgba(5, 7, 12, 0.72); backdrop-filter: blur(3px);
   display: flex; align-items: flex-end; justify-content: center;
@@ -3736,13 +3822,111 @@ a.set-row:hover, button.set-row:hover, label.set-row:hover { background: var(--b
 }
 .sheet:focus { outline: none; }
 .sheet-grip { width: 40px; height: 4px; margin: 6px auto 12px; border-radius: 999px; background: var(--border-color); }
-.sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sheet-head {
+  position: sticky; top: -6px; z-index: 2;
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 -16px 10px; padding: 6px 16px 8px;
+  background: var(--bg-secondary);
+}
+.sheet > .modal-actions,
+.sheet .cards-actions {
+  position: sticky; bottom: 0; z-index: 2;
+  background: var(--bg-secondary);
+  padding-top: 10px;
+}
 .sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); }
 /* .icon-btn is 36px elsewhere; in a sheet meant for a thumb it takes the floor */
 .sheet-head .icon-btn { width: 44px; height: 44px; }
 @keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .sheet-overlay, .sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet-overlay, .modal-backdrop, .sheet { animation: none; } }
+
+/* PC: dialogs use the width. Phones keep the sizes above. PIN and .compact stay narrow. */
+@media (min-width: 900px) {
+  .modal-content {
+    width: min(720px, calc(100vw - 64px));
+    max-width: 720px;
+    max-height: min(88svh, 860px);
+  }
+  .modal-content.wide {
+    width: min(960px, calc(100vw - 64px));
+    max-width: 960px;
+  }
+  .modal-content.compact {
+    width: min(440px, calc(100vw - 64px));
+    max-width: 440px;
+  }
+  .modal-content.pin-modal {
+    width: min(350px, calc(100vw - 64px));
+    max-width: 350px;
+  }
+
+  .modal-split:has(.modal-preview-container) {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .modal-pair { grid-template-columns: 1fr 1fr; align-items: start; }
+  .modal-pair > :only-child { grid-column: 1 / -1; }
+
+  .expense-cats { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+  .expense-cat-label { max-width: none; }
+
+  .import-row {
+    grid-template-columns: minmax(100px, 1.2fr) 176px 88px 128px minmax(90px, 1fr) minmax(110px, 0.85fr) auto;
+    grid-template-areas: "title flow amount date merchant category remove" "notes notes notes notes notes notes notes";
+    align-items: center;
+  }
+  .import-pair { display: contents; }
+  .import-flow .segment { height: 38px; padding: 0 4px; font-size: 0.72rem; }
+  .import-merchant { grid-area: merchant; }
+  .import-category { grid-area: category; }
+  .import-amount { display: block; }
+  .import-amount-sign { display: none; }
+
+  .cards-edit-layout {
+    display: grid;
+    column-gap: 18px;
+    row-gap: 14px;
+    align-items: start;
+    grid-template-columns: minmax(260px, 0.9fr) minmax(280px, 1.1fr);
+    grid-template-areas: "face scan" "fields fields";
+  }
+  .cards-edit-layout > .cards-scan { grid-area: scan; }
+  .cards-edit-layout > .cf-stage { grid-area: face; max-width: none; margin-bottom: 0; }
+  .cards-edit-layout > .cards-sheet-fields {
+    grid-area: fields; min-width: 0;
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-items: start;
+  }
+  .cards-edit-layout > .cards-sheet-fields > .cards-span,
+  .cards-edit-layout > .cards-sheet-fields > .cards-actions,
+  .cards-edit-layout > .cards-sheet-fields > .private-toggle,
+  .cards-edit-layout > .cards-sheet-fields > .cards-add-field { grid-column: 1 / -1; }
+  .cards-edit-layout .cards-field { margin-bottom: 8px; }
+  .cards-edit-layout .cards-cam video { max-height: 160px; }
+
+  .sheet-overlay,
+  .modal-backdrop {
+    align-items: center;
+    padding: 32px 16px;
+  }
+  .sheet {
+    width: min(720px, calc(100vw - 64px));
+    max-height: min(88svh, 860px);
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+    padding: 0 24px 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  .sheet.cards-sheet { width: min(920px, calc(100vw - 64px)); }
+  .sheet-grip { display: none; }
+  .sheet-head {
+    top: 0;
+    margin: 0 -24px 10px;
+    padding: 16px 24px 8px;
+  }
+}
 
 /* ---------- Accounts, inside the sheet ----------
    minmax(0, 1fr) and min-width:0 together are load-bearing, not tidiness: a grid track and a flex

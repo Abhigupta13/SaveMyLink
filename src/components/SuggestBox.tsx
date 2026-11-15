@@ -62,7 +62,7 @@ export function SuggestDialog({
 
   return (
     <div className="modal-overlay" onClick={dismiss}>
-      <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '440px' }}
+      <div className="modal-content compact" onClick={e => e.stopPropagation()}
         {...dialogProps} aria-labelledby="suggest-title">
         <div className="modal-header">
           <h2 className="modal-title" id="suggest-title">{title}</h2>

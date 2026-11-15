@@ -371,26 +371,38 @@ export default function TasksClient() {
 
       {editing && (
         <div className="modal-overlay" onClick={() => setEditing(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '460px' }}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">Edit task</h2>
               <button className="modal-close" onClick={() => setEditing(null)} aria-label="Close"><X size={22} /></button>
             </div>
             <div style={{ display: 'grid', gap: '10px' }}>
               <input className="field" value={draft.title} onChange={e => setDraft(d => ({ ...d, title: e.target.value }))} placeholder="Task" aria-label="Task" />
-              <textarea className="field" rows={4} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
+              <textarea className="field" rows={3} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
                 placeholder="Description — details, checklist, links…" style={{ resize: 'vertical', lineHeight: 1.5 }} />
-              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Due</label>
-              <input className="field" type="datetime-local" value={draft.dueAt} onChange={e => setDraft(d => ({ ...d, dueAt: e.target.value }))}
-                style={{ color: draft.dueAt ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
-              {/* No deadline, nothing to be reminded about — the control would be a lie */}
-              {draft.dueAt && <ReminderPicker id="task-remind" value={draft.reminder}
-                onChange={next => setDraft(d => ({ ...d, reminder: next }))} />}
-              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Project</label>
-              <select className="field" value={draft.projectId} onChange={e => setDraft(d => ({ ...d, projectId: e.target.value, assigneeEmails: [] }))}>
-                <option value="">Personal (no project)</option>
-                {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-              </select>
+              <div className="modal-pair">
+                <div>
+                  <label htmlFor="task-due" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Due</label>
+                  <input id="task-due" className="field" type="datetime-local" value={draft.dueAt} onChange={e => setDraft(d => ({ ...d, dueAt: e.target.value }))}
+                    style={{ color: draft.dueAt ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
+                </div>
+                {/* No deadline, nothing to be reminded about — the control would be a lie */}
+                {draft.dueAt && <ReminderPicker id="task-remind" value={draft.reminder}
+                  onChange={next => setDraft(d => ({ ...d, reminder: next }))} />}
+              </div>
+              <div className="modal-pair">
+                <div>
+                  <label htmlFor="task-project" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Project</label>
+                  <select id="task-project" className="field" value={draft.projectId} onChange={e => setDraft(d => ({ ...d, projectId: e.target.value, assigneeEmails: [] }))}>
+                    <option value="">Personal (no project)</option>
+                    {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
+                  </select>
+                </div>
+                {/* Beside the Project select, because that select is what takes the switch
+                    away — the reason lands where the cause is. */}
+                <PrivateToggle value={draft.isPrivate} onChange={next => setDraft(d => ({ ...d, isPrivate: next }))}
+                  groupName={projects.find(p => p._id === draft.projectId)?.name} />
+              </div>
               {draft.projectId && (
                 <>
                   <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
@@ -404,11 +416,7 @@ export default function TasksClient() {
                       ...draft.assigneeEmails].filter(Boolean))]} />
                 </>
               )}
-              {/* Directly under the Project select, because that select is what takes the switch
-                  away — the reason lands where the cause is. */}
-              <PrivateToggle value={draft.isPrivate} onChange={next => setDraft(d => ({ ...d, isPrivate: next }))}
-                groupName={projects.find(p => p._id === draft.projectId)?.name} />
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', marginTop: '6px' }}>
+              <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
                 {canRemove(editing) ? (
                 <button className="icon-btn danger" title="Delete task"
                   onClick={async () => { if (await confirm({ title: 'Delete this task?', danger: true, confirmLabel: 'Delete' })) { handleDelete(editing._id); setEditing(null); } }}>
