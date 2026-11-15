@@ -6,6 +6,7 @@ import { createTask } from '@/actions/task';
 import { createExpense } from '@/actions/expense';
 import { createContact } from '@/actions/contact';
 import { useFeedback } from '@/components/ui/Feedback';
+import { useUser } from '@/components/UserContext';
 import { firstLine, phonesMatch, suggestAmountFromSms } from '@/lib/smsParse';
 import { markSmsSaved, type SmsSavedKind } from '@/lib/smsSavedLocal';
 import type { SmsInboxRow } from '@/lib/native/smsInbox';
@@ -34,6 +35,7 @@ export default function SmsSaveReviewSheet({
   onCancel: () => void;
 }) {
   const { toast } = useFeedback();
+  const expensesOff = useUser().isFeatureOff('expenses');
   const [saving, setSaving] = useState(false);
   const [isPrivate, setIsPrivate] = useState(false);
   const [addContact, setAddContact] = useState(!contact);
@@ -99,6 +101,11 @@ export default function SmsSaveReviewSheet({
           return;
         }
       } else {
+        if (expensesOff) {
+          toast('Expenses is turned off. Turn it on in Profile.', 'error');
+          setSaving(false);
+          return;
+        }
         const amount = Number(expAmount.replace(/,/g, ''));
         if (!Number.isFinite(amount) || amount <= 0) {
           toast('Enter a valid amount', 'error');
@@ -225,7 +232,13 @@ export default function SmsSaveReviewSheet({
           </>
         )}
 
-        {saveAs === 'expense' && (
+        {saveAs === 'expense' && expensesOff && (
+          <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Expenses is turned off. Turn it on in Profile to save this as an expense.
+          </p>
+        )}
+
+        {saveAs === 'expense' && !expensesOff && (
           <>
             <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>Title</label>
             <input className="input" value={expTitle} onChange={e => setExpTitle(e.target.value)} style={{ width: '100%', marginBottom: 12 }} />
@@ -257,7 +270,7 @@ export default function SmsSaveReviewSheet({
           <button type="button" className="btn secondary" onClick={onCancel} disabled={saving}>
             Cancel
           </button>
-          <button type="button" className="btn primary" onClick={save} disabled={saving}>
+          <button type="button" className="btn primary" onClick={save} disabled={saving || (saveAs === 'expense' && expensesOff)}>
             {saving ? 'Saving…' : `Save ${kindLabel}`}
           </button>
         </div>

@@ -73,6 +73,9 @@ export interface IUser extends Document {
   // Which reminder every new task is pre-filled with. Absent reads as the 85% schedule, so an
   // account that never opens the setting gets the same reminders as one that sets it deliberately.
   reminderDefault?: ReminderChoice;
+  // Screens this person turned off in Profile: 'expenses' | 'mom' | 'projects' | 'cards'.
+  // Absent or empty means all of them are showing. The records stay either way.
+  hiddenFeatures?: string[];
 }
 
 const UserSchema: Schema<IUser> = new Schema({
@@ -130,6 +133,8 @@ const UserSchema: Schema<IUser> = new Schema({
   suspendedBy: { type: String },
   role: { type: String },
   reminderDefault: { type: String, enum: REMINDER_VALUES },
+  // Not an enum: a stray value is ignored by normalizeHidden rather than failing the whole read.
+  hiddenFeatures: [{ type: String }],
 }, { timestamps: true });
 
 export const User: Model<IUser> = defineModel<IUser>('User', UserSchema);

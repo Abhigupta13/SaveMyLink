@@ -17,12 +17,15 @@ import { getSavedSmsIdSet, type SmsSavedKind } from '@/lib/smsSavedLocal';
 import SmsSaveReviewSheet, { findContactByPhone } from '@/components/SmsSaveReviewSheet';
 import { formatDay } from '@/lib/time';
 import { useFeedback } from '@/components/ui/Feedback';
+import { useUser } from '@/components/UserContext';
 
 type ContactRow = { _id?: string; name: string; phone?: string; email?: string };
 
 export default function SmsInboxPage() {
   const { status } = useSession();
   const { toast } = useFeedback();
+  const { isFeatureOff } = useUser();
+  const expensesOff = isFeatureOff('expenses');
 
   const [native, setNative] = useState<boolean | null>(null);
   const [perm, setPerm] = useState<'loading' | 'granted' | 'denied'>('loading');
@@ -111,6 +114,7 @@ export default function SmsInboxPage() {
   };
 
   const startSave = (kind: SmsSavedKind) => {
+    if (kind === 'expense' && expensesOff) return;
     const queue = messages.filter(m => selected.has(m.id));
     if (!queue.length) return;
     setReviewKind(kind);
@@ -205,9 +209,11 @@ export default function SmsInboxPage() {
               <button type="button" className="btn secondary" onClick={() => startSave('task')}>
                 <CheckSquare size={16} /> Task
               </button>
-              <button type="button" className="btn secondary" onClick={() => startSave('expense')}>
-                <Wallet size={16} /> Expense
-              </button>
+              {!expensesOff && (
+                <button type="button" className="btn secondary" onClick={() => startSave('expense')}>
+                  <Wallet size={16} /> Expense
+                </button>
+              )}
               <button type="button" className="btn ghost" onClick={() => setSelected(new Set())}>Clear</button>
             </div>
           )}

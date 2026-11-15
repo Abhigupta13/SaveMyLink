@@ -19,6 +19,7 @@ import { addDocument } from '@/actions/document';
 import PersonPicker from '@/components/PersonPicker';
 import MomSection from '@/components/MomSection';
 import { useFeedback } from '@/components/ui/Feedback';
+import { useUser } from '@/components/UserContext';
 import { formatTime, formatDay, formatDate } from '@/lib/time';
 import { isProjectOwner, isProjectCreator, isProjectViewer, canWrite, canChat } from '@/lib/scope';
 import { needsOwner, assigneeEmailOf, assigneeEmailsOf } from '@/lib/taskAccess';
@@ -132,6 +133,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { projectId: string }) {
   const { toast, confirm } = useFeedback();
+  const meetingsOff = useUser().isFeatureOff('mom');
   const ensureDrive = useDriveGate();
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -412,7 +414,12 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
    * on purpose: the state rides on the entry, and a phone that lands here from a notification
    * should still open on the recorder. Next.js supports the native history API directly.
    */
+  useEffect(() => {
+    if (meetingsOff && section === 'meetings') setSection(null);
+  }, [meetingsOff, section]);
+
   const openSection = (s: Section) => {
+    if (s === 'meetings' && meetingsOff) return;
     summaryScroll.current = window.scrollY;
     window.history.pushState({ wk: s }, '');
     setSection(s);
@@ -421,7 +428,9 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   };
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      const to = ((e.state as { wk?: Section } | null)?.wk) ?? null;
+      const raw = ((e.state as { wk?: string } | null)?.wk) ?? null;
+      const known: Section[] = ['meetings', 'tasks', 'notes', 'chat', 'people', 'activity', 'files', 'about'];
+      const to = raw && known.includes(raw as Section) ? raw as Section : null;
       setSection(to);
       // Coming back to the summary lands you where you left it, not at the top of the page.
       const y = to ? 0 : summaryScroll.current;
@@ -855,7 +864,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   };
 
   const cards: { key: Section; label: string; count: number; Icon: typeof Mic; note?: string; warn?: boolean }[] = [
-    { key: 'meetings', label: 'Meetings', count: moms.length, Icon: Mic, note: toReview ? `${toReview} to review` : undefined },
+    ...(meetingsOff ? [] : [{ key: 'meetings' as const, label: 'Meetings', count: moms.length, Icon: Mic, note: toReview ? `${toReview} to review` : undefined }]),
     { key: 'tasks', label: 'All tasks', count: open.length, Icon: CheckSquare, note: overdue.length ? `${overdue.length} overdue` : undefined, warn: true },
     { key: 'notes', label: 'Notes', count: notes.length, Icon: StickyNote },
     /* The one card whose number is not a total. "47" on a group you have read every word of is a
@@ -878,7 +887,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   const here = cards.find(c => c.key === section);
   // The recorder is the top of this page, and it is also the top of Meetings. Everywhere else it
   // is hidden rather than unmounted, so drilling in mid-recording does not stop the recording.
-  const showRecorder = section === null || section === 'meetings';
+  const showRecorder = !meetingsOff && (section === null || section === 'meetings');
 
   return (
     <>
@@ -939,6 +948,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
         {/* The recorder, and directly under it the meetings whose items nobody has confirmed yet —
             unfinished work, so it belongs on the way in rather than behind a card. Its position in
             the tree never changes, so a recording survives drilling into a section and back. */}
+        {!meetingsOff && (
         <div className={showRecorder ? '' : 'wk-hide'}>
           <MomSection project={project} projects={projects} myEmail={myEmail} memberOptions={memberOptions}
             onTasksCreated={() => { fetchTasks(); fetchEvents(); }} pendingOnly={section !== 'meetings'}
@@ -950,13 +960,14 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
               </button>
             )} />
         </div>
+        )}
 
         {/* ---------- The summary: your own work, then a door into everything else ---------- */}
         {!section && (
           <>
             {/* MomSection shows the two newest meetings still waiting on someone; the rest are one
                 tap away rather than stacked here. */}
-            {toReview > 2 && (
+            {!meetingsOff && toReview > 2 && (
               <button className="subtle-link wk-more" onClick={() => openSection('meetings')}>
                 {toReview - 2} more meeting{toReview - 2 === 1 ? '' : 's'} still to review →
               </button>

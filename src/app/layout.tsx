@@ -19,6 +19,7 @@ import Tour from "@/components/Tour";
 import { NavIntentProvider } from "@/components/NavIntentContext";
 import { FeedbackProvider } from "@/components/ui/Feedback";
 import { cookies, headers } from "next/headers";
+import { getHiddenFeatures } from "@/actions/features";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { Inter, Plus_Jakarta_Sans, Fraunces } from "next/font/google";
@@ -57,6 +58,7 @@ export default async function RootLayout({
 
   // Handed to SessionProvider so client pages start with the session already in hand.
   const session = await getServerSession(authOptions);
+  const hiddenFeatures = session?.user?.id ? await getHiddenFeatures() : [];
   // A missing header means `/` — the landing page, and any request that never reached the proxy.
   const initialPath = (await headers()).get('x-pathname') || '/';
 
@@ -69,7 +71,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <AuthProvider session={session}>
-          <UserProvider>
+          <UserProvider initialHidden={hiddenFeatures}>
             <FeedbackProvider>
             <PreviewProvider>
               <ViewProvider initialColumns={columns}>

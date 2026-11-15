@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname, useRouter } from 'next/navigation';
 import { X, ArrowRight, Check, Loader2 } from 'lucide-react';
 import { tourStatus, markTourDone } from '@/actions/intro';
 import { ownsItsFrame } from '@/lib/nav';
+import { featureForHref } from '@/lib/features';
+import { useUser } from '@/components/UserContext';
 
 /**
  * A guided spotlight tour of the real app. It navigates page to page, cuts a bright hole around a
@@ -46,6 +48,17 @@ const WAIT_MS = 2500;
 export default function Tour() {
   const router = useRouter();
   const pathname = usePathname();
+  const { hiddenFeatures } = useUser();
+  // A step whose screen is turned off is not a stop. Home, tasks and links always remain.
+  const steps = useMemo(
+    () => STEPS.filter(s => {
+      const feature = featureForHref(s.route);
+      return !feature || !hiddenFeatures.includes(feature);
+    }),
+    [hiddenFeatures],
+  );
+  const stepsRef = useRef(steps);
+  stepsRef.current = steps;
   const [active, setActive] = useState(false);
   const [index, setIndex] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -63,8 +76,8 @@ export default function Tour() {
   const reduce = typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const step = STEPS[index];
-  const isLast = index === STEPS.length - 1;
+  const step = steps[index];
+  const isLast = index >= steps.length - 1;
 
   const start = useCallback((from = 0) => { shownRef.current = -1; setIndex(from); setActive(true); }, []);
 
@@ -77,7 +90,7 @@ export default function Tour() {
 
   const next = useCallback(() => {
     setIndex(i => {
-      if (i >= STEPS.length - 1) { finish(); return i; }
+      if (i >= stepsRef.current.length - 1) { finish(); return i; }
       return i + 1;
     });
   }, [finish]);
@@ -100,11 +113,13 @@ export default function Tour() {
     // one account replay itself at the next one and then call markTourDone() on the wrong user
     // — a stale local step must never outrank what the server says about who is signed in.
     tourStatus().then(s => {
-      if (saved !== null && saved >= 0 && saved < STEPS.length) start(saved);
+      const n = stepsRef.current.length;
+      if (saved !== null && saved >= 0 && saved < n) start(saved);
       else if (s.autoStart) start(0);
     }).catch(() => {
       // Offline, or signed out mid-flight: an interrupted tour still deserves to finish.
-      if (saved !== null && saved >= 0 && saved < STEPS.length) start(saved);
+      const n = stepsRef.current.length;
+      if (saved !== null && saved >= 0 && saved < n) start(saved);
     });
 
     const onStart = () => start(0);
@@ -118,13 +133,13 @@ export default function Tour() {
 
   // Measure the current target (or clear it for a centred bubble).
   const measure = useCallback(() => {
-    const sel = STEPS[index].selector;
+    const sel = steps[index]?.selector;
     if (!sel) { setRect(null); return true; }
     const el = document.querySelector(sel) as HTMLElement | null;
     if (!el) return false;
     setRect(el.getBoundingClientRect());
     return true;
-  }, [index]);
+  }, [index, steps]);
 
   // Navigate to the step's page, wait for BOTH the page and its target to arrive, then lock on.
   // The poll reads window.location rather than the `pathname` hook: router.push only commits the
@@ -133,7 +148,8 @@ export default function Tour() {
   // previous screen. Give-up is a centred bubble, never a hang.
   useEffect(() => {
     if (!active) return;
-    const s = STEPS[index];
+    const s = steps[index];
+    if (!s) return;
     if (shownRef.current !== index) {
       setRect(null);   // drop the previous target's hole immediately so it can't linger mid-move
       setReady(false);
@@ -161,7 +177,7 @@ export default function Tour() {
     };
     tick();
     return () => { cancelled = true; };
-  }, [active, index, pathname, router, reduce]);
+  }, [active, index, pathname, router, reduce, steps]);
 
   // Keep the hole glued to the element as it scrolls or the viewport resizes.
   useEffect(() => {
@@ -209,7 +225,7 @@ export default function Tour() {
     }
   };
 
-  if (!active) return null;
+  if (!active || !step) return null;
 
   const hole = rect && {
     top: rect.top - PAD, left: rect.left - PAD,
@@ -229,7 +245,7 @@ export default function Tour() {
       <div ref={bubbleRef} className="tour-bubble" tabIndex={-1} onKeyDown={onKeyDown}
         style={pos ? { top: pos.top, left: pos.left, visibility: 'visible' } : { top: -9999, left: -9999, visibility: 'hidden' }}>
         <div className="tour-bubble-top">
-          <span className="tour-count">{index + 1} / {STEPS.length}</span>
+          <span className="tour-count">{index + 1} / {steps.length}</span>
           <button className="icon-btn" onClick={finish} aria-label="End tour"><X size={16} /></button>
         </div>
         {/* Waiting reads as a step of its own, not as a broken one: the bubble keeps its frame,

@@ -26,6 +26,8 @@ import { recordEvent } from "@/lib/models/Event";
 import { getServerSession } from "next-auth";
 import { Types } from "mongoose";
 import { revalidatePath } from "next/cache";
+import { featureIsHidden } from "@/actions/features";
+import { featureOffError } from "@/lib/features";
 import path from 'path';
 import { unlink } from 'fs/promises';
 
@@ -198,6 +200,9 @@ export async function uploadMomAudio(formData: FormData) {
 
     const ctx = await memberSession(projectId);
     if (!ctx) return { success: false, error: 'Not a member' };
+    if (await featureIsHidden(ctx.session.user.id, 'mom')) {
+      return { success: false, error: featureOffError('mom') };
+    }
 
     const free = await freeTranscript(audio);
     if (!free.ok) return { success: false, error: free.error };
@@ -255,6 +260,9 @@ export async function uploadMomAudioSarvam(formData: FormData) {
 
     const ctx = await memberSession(projectId || null);
     if (!ctx) return { success: false, error: 'Not a member' };
+    if (await featureIsHidden(ctx.session.user.id, 'mom')) {
+      return { success: false, error: featureOffError('mom') };
+    }
     // The key decides access — there is no separate flag to drift out of sync with it.
     const sarvam = await sarvamKeyFor(ctx.session.user.id);
     if (!sarvam) {

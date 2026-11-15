@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Plus, Users, CheckSquare, Mic, FolderOpen } from 'lucide-react';
 import { listProjects, createProject, getProjectStats } from '@/actions/project';
+import { useUser } from '@/components/UserContext';
+import FeatureOff from '@/components/FeatureOff';
 import { useFeedback } from '@/components/ui/Feedback';
 import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
@@ -14,6 +16,8 @@ import LoadError from '@/components/ui/LoadError';
 export default function ProjectsPage() {
   const { toast } = useFeedback();
   const { status } = useSession();
+  const { isFeatureOff } = useUser();
+  const projectsOff = isFeatureOff('projects');
   const router = useRouter();
   const [projects, setProjects] = useState<any[]>([]);
   const [stats, setStats] = useState<Record<string, { open: number; done: number; moms: number }>>({});
@@ -41,7 +45,7 @@ export default function ProjectsPage() {
     }
   }, []);
 
-  useEffect(() => { if (status === 'authenticated') load(); }, [status, load]);
+  useEffect(() => { if (status === 'authenticated' && !projectsOff) load(); }, [status, load, projectsOff]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +56,8 @@ export default function ProjectsPage() {
     if (res.success) { setName(''); router.push(`/projects/${res.project._id}`); }
     else toast(res.error || 'Something went wrong', 'error');
   };
+
+  if (projectsOff) return <FeatureOff feature="projects" />;
 
   if (status === 'unauthenticated') {
     return (

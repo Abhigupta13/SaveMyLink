@@ -3,13 +3,18 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { getPinStatus, verifyPrivatePin, getSafeStatus, lockPrivateSafe } from '@/actions/pin';
-import { invalidatePersonalDataCaches } from '@/lib/appDataCache';
+import { invalidatePersonalDataCaches, invalidateProjectWorkspaceCache } from '@/lib/appDataCache';
+import { getHiddenFeatures, setFeatureHidden } from '@/actions/features';
+import { normalizeHidden, type HideableFeature } from '@/lib/features';
 
 interface UserContextType {
   privateSafe: boolean;
   isSidebarOpen: boolean;
   isPinModalOpen: boolean;
   hasPin: boolean;
+  hiddenFeatures: HideableFeature[];
+  isFeatureOff: (feature: HideableFeature) => boolean;
+  saveFeatureHidden: (feature: HideableFeature, hidden: boolean) => Promise<boolean>;
   setPrivateSafe: (value: boolean) => void;
   setSidebarOpen: (value: boolean) => void;
   setPinModalOpen: (value: boolean) => void;
@@ -19,13 +24,23 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-export function UserProvider({ children }: { children: ReactNode }) {
+export function UserProvider({
+  children,
+  initialHidden = [],
+}: {
+  children: ReactNode;
+  initialHidden?: HideableFeature[];
+}) {
   const [privateSafe, setPrivateSafeState] = useState(false);
   const [isSidebarOpen, setSidebarOpen] = useState(false);
   const [isPinModalOpen, setPinModalOpen] = useState(false);
   const [hasPin, setHasPin] = useState(false);
+  // Server-rendered so the rail does not draw a tab and then remove it.
+  const [hiddenFeatures, setHiddenFeatures] = useState<HideableFeature[]>(initialHidden);
   const router = useRouter();
   const { data: session, status } = useSession();
+  // Email changes when the signed-in account changes, which is when the switches must reload.
+  const accountKey = session?.user?.email;
 
   const refreshPinStatus = async () => {
     try {
@@ -42,11 +57,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status === 'authenticated') {
       refreshPinStatus();
+      getHiddenFeatures().then(setHiddenFeatures).catch(() => {});
     } else if (status === 'unauthenticated') {
       setHasPin(false);
       setPrivateSafeState(false);
+      setHiddenFeatures([]);
     }
-  }, [status, session]);
+  }, [status, accountKey]);
 
   // Persistence: cookie is a hint — the server-side PIN grant decides.
   useEffect(() => {
@@ -91,6 +108,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
     router.refresh();
   };
 
+  const saveFeatureHidden = async (feature: HideableFeature, hidden: boolean) => {
+    const prev = hiddenFeatures;
+    const next = normalizeHidden(hidden ? [...prev, feature] : prev.filter(f => f !== feature));
+    setHiddenFeatures(next);
+    const res = await setFeatureHidden(feature, hidden);
+    if (!res.success) {
+      setHiddenFeatures(prev);
+      return false;
+    }
+    invalidatePersonalDataCaches();
+    invalidateProjectWorkspaceCache();
+    return true;
+  };
+
   /* Returns the server's reason, not just a boolean. The safe now locks after repeated wrong
      guesses, and a caller that could only see true/false would keep showing "Incorrect PIN" to
      someone who is locked out — which reads as the app being broken rather than as the lockout
@@ -106,6 +137,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       isSidebarOpen, 
       isPinModalOpen,
       hasPin,
+      hiddenFeatures,
+      isFeatureOff: (feature: HideableFeature) => hiddenFeatures.includes(feature),
+      saveFeatureHidden,
       setPrivateSafe, 
       setSidebarOpen, 
       setPinModalOpen,

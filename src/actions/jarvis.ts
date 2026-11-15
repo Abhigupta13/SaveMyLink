@@ -29,6 +29,7 @@ import {
 } from "@/lib/jarvisWriteConfirm";
 import { isHowTo, HOW_IT_WORKS, EXTRA_PAGES } from "@/lib/manual";
 import { NAV } from "@/lib/nav";
+import { FEATURE_META, featureForHref, normalizeHidden, type HideableFeature } from "@/lib/features";
 import { memberCount } from "@/lib/visibility";
 import { dropAssignee } from "@/lib/dropAssignee";
 import { extractUrl, hostnameOf } from "@/lib/url";
@@ -94,12 +95,13 @@ function revalidateJarvisPaths() {
 /** Runs held write actions after the user confirmed. No LLM call. */
 async function applyJarvisHeldWrites(
   actions: unknown[], userId: string, email: string, tz: string, confirmOn: boolean,
+  hidden: ReadonlySet<HideableFeature>,
 ) {
   const d = fmtIn(tz);
   const projects = await Project.find(await myProjectFilter(userId, email)).lean();
   const unlocked = await hasSafe(userId);
   const { created, createdTasks, nav, pending } = await applyActions(actions, {
-    userId, email, tz, d, projects, question: '', confirmOn, unlocked,
+    userId, email, tz, d, projects, question: '', confirmOn, unlocked, hidden,
   });
   if (created.length) revalidateJarvisPaths();
   return { created, createdTasks, nav, pending };
@@ -178,6 +180,7 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
     Contact.find({ userId, ...personal }).limit(slim ? 30 : 500).lean(),
     // Mine plus my projects' — a shared note or contract is context I am expected to know
     Note.find({ $or: [{ userId, ...personal }, { projectId: { $in: projectIds } }] }).sort({ updatedAt: -1 }).limit(slim ? 15 : 300).lean(),
+    // Cards are not loaded. A card number, CVV, or ID must not be sent to the model.
     Doc.find({ $or: [{ user: userId, ...personal }, { projectId: { $in: projectIds } }] }).sort({ createdAt: -1 }).limit(slim ? 8 : 120).lean(),
     Expense.find(expenseQuery).sort({ date: -1 }).limit(expenseOnly && intent?.dateWindow ? 60 : 200).lean(),
   ]);
@@ -292,8 +295,9 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
 async function applyActions(actions: any[], env: {
   userId: string; email: string; tz: string; d: Fmt;
   projects: any[]; question: string; confirmOn: boolean; unlocked: boolean;
+  hidden: ReadonlySet<HideableFeature>;
 }) {
-    const { userId, email, tz, d, projects, question, confirmOn, unlocked } = env;
+    const { userId, email, tz, d, projects, question, confirmOn, unlocked, hidden } = env;
     const projectIds = projects.map(p => p._id);
     /* The same safe rule the context was built under, carried onto the writes. With it shut a
        private record is not in DATA, so the model has no id to send — but every update_ branch
@@ -464,6 +468,7 @@ async function applyActions(actions: any[], env: {
           await contact.save();
           created.push({ id: String(contact._id), type: 'contact', title: contact.name, detail: `${existing ? 'Updated' : 'Saved to Contacts'} · ${contactLine(contact)}` });
         } else if (a?.type === 'create_project' && a.name) {
+          if (hidden.has('projects')) continue;
           const name = str(a.name);
           const dup = projects.find((p: any) => p.name?.toLowerCase() === name.toLowerCase());
           if (dup) {
@@ -573,6 +578,7 @@ async function applyActions(actions: any[], env: {
             detail: `Saved to Links${cat ? ` · ${cat.name}` : ''}`,
           });
         } else if (a?.type === 'create_expense' && (a.title || a.amount)) {
+          if (hidden.has('expenses')) continue;
           const res = await createExpense({
             title: String(a.title || 'Expense'),
             amount: Number(a.amount || 0),
@@ -674,7 +680,8 @@ async function applyActions(actions: any[], env: {
           // The model is told which pages exist; this is the gate that means it does not matter
           // if it invents one. Only an exact known route ever reaches the router.
           const href = str(a.href);
-          if (DESTINATIONS.has(href)) nav = href;
+          const blocked = featureForHref(href);
+          if (DESTINATIONS.has(href) && !(blocked && hidden.has(blocked))) nav = href;
         }
       } catch (e) { console.error('Jarvis action failed:', e); }
     }
@@ -693,12 +700,13 @@ export async function askJarvis(question: string, history: JarvisTurn[] = [], ti
     const email = (session.user.email || '').toLowerCase();
     const heldIn = (opts?.heldActions || []).filter(isJarvisWriteAction).slice(0, 5);
 
-    const meEarly = await User.findById(userId).select('jarvisCount jarvisCountDate jarvisConfirmShared')
-      .lean<{ jarvisCount?: number; jarvisCountDate?: string; jarvisConfirmShared?: boolean } | null>();
+    const meEarly = await User.findById(userId).select('jarvisCount jarvisCountDate jarvisConfirmShared hiddenFeatures')
+      .lean<{ jarvisCount?: number; jarvisCountDate?: string; jarvisConfirmShared?: boolean; hiddenFeatures?: string[] } | null>();
     const confirmOn = meEarly?.jarvisConfirmShared !== false;
+    const hidden = new Set(normalizeHidden(meEarly?.hiddenFeatures));
 
     if (heldIn.length && jarvisIsConfirm(question)) {
-      const { created, createdTasks, nav, pending } = await applyJarvisHeldWrites(heldIn, userId, email, tz, confirmOn);
+      const { created, createdTasks, nav, pending } = await applyJarvisHeldWrites(heldIn, userId, email, tz, confirmOn, hidden);
       const remaining = await jarvisRemaining(userId, email, tz);
       const answer = jarvisDoneLine(created) + (pending.length
         ? ` ${pending.length === 1 ? 'That goes into' : 'Those go into'} ${[...new Set(pending.map(p => p.group))].join(' and ')} — confirm below and I'll do it.`
@@ -833,7 +841,8 @@ WHAT YOU CAN DO
    Match the item the user means by its meaning, not exact wording ("my website redesign task" → the TASK whose title is about redesigning the website), and copy its id from DATA.
 3. Save a link the user gives you: {"type":"save_link","url":"https://…"} — for "save this link", "bookmark that", or a URL pasted or dictated with no other instruction. Write the URL properly even when it was dictated ("ray dot so" → "https://ray.so"). Never invent a URL you were not given, and never use this to save a note — that is create_note.
 4. Open a page for them: {"type":"navigate","href":"/tasks"} — for "show my tasks", "open the meetings page", "take me to my links". Only these destinations exist:
-${[...NAV.map(n => `   ${n.href} — ${n.title}: ${n.desc}`), ...EXTRA_PAGES.map(p => `   ${p.href} — ${p.title}: ${p.what}`)].join('\n')}
+${[...NAV.filter(n => { const f = featureForHref(n.href); return !(f && hidden.has(f)); }).map(n => `   ${n.href} — ${n.title}: ${n.desc}`), ...EXTRA_PAGES.map(p => `   ${p.href} — ${p.title}: ${p.what}`)].join('\n')}
+${hidden.size ? `The user turned off ${[...hidden].map(f => FEATURE_META[f].title).join(', ')}. Do not navigate there, and do not create an expense or a project for a screen that is off.` : ''}
    Emit at most ONE navigate, and only when the user actually asked to go somewhere — answering a question is not a reason to move them off the page they are on. Say where you are taking them in the answer.
 5. Explain the app itself when asked how something works. Only answer this from HOW THE APP WORKS below; if that section is not present, say you are not certain rather than inventing a feature.${manual}
 
@@ -883,7 +892,7 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
       let nav = '';
       if (navigateOnly.length) {
         const n = await applyActions(navigateOnly, {
-          userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked,
+          userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked, hidden,
         });
         nav = n.nav;
       }
@@ -895,7 +904,7 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
     }
 
     const { created, createdTasks, nav, pending } = await applyActions(allActions, {
-      userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked,
+      userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked, hidden,
     });
     if (created.length) revalidateJarvisPaths();
 
@@ -937,13 +946,13 @@ export async function runJarvisActions(actions: unknown[], timeZone = '', opts?:
     const tz = safeZone(timeZone);
     const userId = session.user.id;
     const email = (session.user.email || '').toLowerCase();
-    const me = await User.findById(userId).select('jarvisConfirmShared')
-      .lean<{ jarvisConfirmShared?: boolean } | null>();
+    const me = await User.findById(userId).select('jarvisConfirmShared hiddenFeatures')
+      .lean<{ jarvisConfirmShared?: boolean; hiddenFeatures?: string[] } | null>();
     // Group round 2: confirmOn false. After the user's write confirm: still ask before shared writes.
     const confirmOn = opts?.confirmShared ? me?.jarvisConfirmShared !== false : false;
 
     const { created, createdTasks, nav, pending } = await applyJarvisHeldWrites(
-      actions, userId, email, tz, confirmOn,
+      actions, userId, email, tz, confirmOn, new Set(normalizeHidden(me?.hiddenFeatures)),
     );
     return { success: true, items: created, createdTasks, nav, pending: pending || [] };
   } catch (error) {

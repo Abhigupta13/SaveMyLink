@@ -20,9 +20,24 @@ export const INTRO_STEPS = [
 export type IntroStepId = (typeof INTRO_STEPS)[number]['id'];
 export type IntroCounts = Partial<Record<'meetings' | 'links' | 'notes' | 'groups' | 'dueTasks' | 'privateLinks', number>>;
 
-export function introProgress(counts: IntroCounts, done: readonly string[] | null | undefined) {
+/* Meetings and Projects can be hidden from Profile. Inlined rather than imported from
+   lib/features.ts: this file is loaded by scripts/self-check.mjs under plain Node, which
+   cannot follow an extensionless import. Keep the paths in step with featureForHref. */
+function stepHidden(href: string, hidden?: readonly string[] | null) {
+  const path = href.split('?')[0].replace(/\/+$/, '') || '/';
+  const feature = path === '/mom' || path.startsWith('/mom/') ? 'mom'
+    : path === '/projects' || path.startsWith('/projects/') ? 'projects'
+    : null;
+  return !!feature && !!hidden?.includes(feature);
+}
+
+export function introProgress(
+  counts: IntroCounts,
+  done: readonly string[] | null | undefined,
+  hidden?: readonly string[] | null,
+) {
   const did = new Set(done || []);
-  const steps = INTRO_STEPS.map(s => ({
+  const steps = INTRO_STEPS.filter(s => !stepHidden(s.href, hidden)).map(s => ({
     ...s,
     done: did.has(s.id) || ('count' in s && (counts[s.count] || 0) > 0),
   }));

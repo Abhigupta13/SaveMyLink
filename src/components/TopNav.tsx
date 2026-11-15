@@ -12,6 +12,7 @@ import VerifyBanner from './VerifyBanner';
 import { useSession } from 'next-auth/react';
 import { Search, Plus, Home, X } from 'lucide-react';
 import { NAV, MOBILE_NAV, ownsItsFrame } from '@/lib/nav';
+import { featureForHref, isHiddenFeature } from '@/lib/features';
 import Wordmark from './brand/Wordmark';
 import { useUser } from '@/components/UserContext';
 import { useFeedback } from '@/components/ui/Feedback';
@@ -24,7 +25,11 @@ export default function TopNav() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const { privateSafe } = useUser();
+  const { privateSafe, hiddenFeatures } = useUser();
+  const nav = NAV.filter(n => {
+    const feature = featureForHref(n.href);
+    return !feature || !isHiddenFeature(hiddenFeatures, feature);
+  });
   const { toast } = useFeedback();
   const { effectivePath, markNav } = useNavIntent();
   const [, startTransition] = useTransition();
@@ -157,7 +162,7 @@ export default function TopNav() {
           <Home size={20} strokeWidth={2.2} /><span>Home</span>
         </Link>
         <nav className="rail-scroll">
-          {NAV.map(({ title, href, Icon }) => (
+          {nav.map(({ title, href, Icon }) => (
             <Link key={href} href={href} prefetch className={`rail-item ${isActive(href) ? 'active' : ''}`} onClick={() => markNav(href)} title={title}>
               <Icon size={20} strokeWidth={2.2} /><span>{title}</span>
             </Link>
@@ -184,7 +189,7 @@ export default function TopNav() {
       {/* Phone: bottom tabs only — no top bar */}
       <nav className="bottom-nav">
         <Link href="/" prefetch className={`bottom-item ${isActive('/') ? 'active' : ''}`} onClick={() => markNav('/')}><Home size={21} strokeWidth={2.2} /><span>Home</span></Link>
-        {NAV.filter(n => MOBILE_NAV.includes(n.href)).map(({ title, href, Icon }) => (
+        {nav.filter(n => (MOBILE_NAV as readonly string[]).includes(n.href)).map(({ title, href, Icon }) => (
           <Link key={href} href={href} prefetch className={`bottom-item ${isActive(href) ? 'active' : ''}`} onClick={() => markNav(href)}><Icon size={21} strokeWidth={2.2} /><span>{title}</span></Link>
         ))}
         {/* Its five siblings pair an icon with a text label; this one is just an initial, so it

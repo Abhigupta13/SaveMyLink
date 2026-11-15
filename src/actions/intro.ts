@@ -11,6 +11,8 @@ import { Note } from '@/lib/models/Note';
 import { Project } from '@/lib/models/Project';
 import Task from '@/lib/models/Task';
 import { introProgress, isIntroStep } from '@/lib/intro';
+import { featureIsHidden } from '@/actions/features';
+import { normalizeHidden } from '@/lib/features';
 import { SAMPLE_TRANSCRIPT } from '@/lib/sampleTranscript';
 import { extractMomTasks } from '@/actions/mom';
 
@@ -20,9 +22,10 @@ export async function introStatus() {
   if (!session?.user?.id) return null;
   const userId = session.user.id;
   await connectToDatabase();
-  const user = await User.findById(userId).select('introDone introDismissed')
-    .lean<{ introDone?: string[]; introDismissed?: boolean } | null>();
+  const user = await User.findById(userId).select('introDone introDismissed hiddenFeatures')
+    .lean<{ introDone?: string[]; introDismissed?: boolean; hiddenFeatures?: string[] } | null>();
   if (user?.introDismissed) return null;
+  const hidden = normalizeHidden(user?.hiddenFeatures);
 
   const [meetings, links, notes, groups, dueTasks, privateLinks] = await Promise.all([
     Mom.countDocuments({ userId }),
@@ -32,10 +35,11 @@ export async function introStatus() {
     Task.countDocuments({ userId, dueAt: { $ne: null } }),
     Link.countDocuments({ userId, isPrivate: true }),
   ]);
-  const progress = introProgress({ meetings, links, notes, groups, dueTasks, privateLinks }, user?.introDone);
+  const progress = introProgress({ meetings, links, notes, groups, dueTasks, privateLinks }, user?.introDone, hidden);
   if (progress.remaining === 0) return null;
-  // The sample is offered only while the account has no meeting of its own, and only once
-  return { ...progress, offerSample: meetings === 0 && !(user?.introDone || []).includes('sample') };
+  // The sample creates a meeting and a group, so either screen being off means it is not offered.
+  const sampleOff = hidden.includes('mom') || hidden.includes('projects');
+  return { ...progress, offerSample: !sampleOff && meetings === 0 && !(user?.introDone || []).includes('sample') };
 }
 
 /**
@@ -48,6 +52,9 @@ export async function createSampleMeeting(timeZone = '') {
   if (!session?.user?.id) return { success: false as const, error: 'Unauthorized' };
   const userId = session.user.id;
   await connectToDatabase();
+  if (await featureIsHidden(userId, 'mom') || await featureIsHidden(userId, 'projects')) {
+    return { success: false as const, error: 'Turn Meetings and Projects on in Profile to try the sample.' };
+  }
   // $addToSet returns matchedCount 0 when 'sample' is already there, so a double click cannot
   // create two groups (and spend two extraction calls)
   const claimed = await User.updateOne({ _id: userId, introDone: { $ne: 'sample' } }, { $addToSet: { introDone: 'sample' } });

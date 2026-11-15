@@ -23,6 +23,8 @@ import { Project } from "@/lib/models/Project";
 import { projectForWriter } from "@/lib/projectAccess";
 import { MAX_UPLOAD_BYTES, saveUpload } from "@/lib/storage";
 import { grantProjectReaders } from "@/lib/driveGrants";
+import { featureIsHidden } from "@/actions/features";
+import { featureOffError } from "@/lib/features";
 
 const VALID_CLASSIFICATIONS: ExpenseClassification[] = ['expense', 'investment', 'waste'];
 
@@ -101,6 +103,9 @@ export async function createExpense(data: ExpenseInput) {
     if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
 
     await connectToDatabase();
+    if (await featureIsHidden(session.user.id, 'expenses')) {
+      return { success: false, error: featureOffError('expenses') };
+    }
 
     const payload = validatedExpensePayload(data, session.user.id);
     if (!payload.ok) return { success: false, error: payload.error };
@@ -625,6 +630,9 @@ export async function importExpensesFromFile(formData: FormData) {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
     const userId = session.user.id;
+    if (await featureIsHidden(userId, 'expenses')) {
+      return { success: false, error: featureOffError('expenses') };
+    }
 
     const file = formData.get('file') as File | null;
     const rawExpenses = formData.get('expenses') as string | null;

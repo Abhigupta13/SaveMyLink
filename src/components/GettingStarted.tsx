@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowRight, Mic, Compass } from 'lucide-react';
 import { dismissIntro, createSampleMeeting } from '@/actions/intro';
+import { useUser } from '@/components/UserContext';
 import { useFeedback } from '@/components/ui/Feedback';
 import type { introProgress } from '@/lib/intro';
 
@@ -18,7 +19,9 @@ type Props = { progress: ReturnType<typeof introProgress> & { offerSample?: bool
 export default function GettingStarted({ progress }: Props) {
   const router = useRouter();
   const { toast } = useFeedback();
+  const { isFeatureOff } = useUser();
   const [sampleBusy, setSampleBusy] = useState(false);
+  const sampleOk = !!progress.offerSample && !isFeatureOff('mom') && !isFeatureOff('projects');
 
   const trySample = async () => {
     setSampleBusy(true);
@@ -39,7 +42,9 @@ export default function GettingStarted({ progress }: Props) {
         </button>
       </div>
       <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 12px' }}>
-        A 90-second walk through the real app, or try the meeting-to-task loop on a sample.
+        {sampleOk
+          ? 'A 90-second walk through the real app, or try the meeting-to-task loop on a sample.'
+          : 'A 90-second walk through the real app.'}
       </p>
 
       <button onClick={() => window.dispatchEvent(new Event('tour:start'))} className="tile"
@@ -52,7 +57,7 @@ export default function GettingStarted({ progress }: Props) {
         <ArrowRight size={16} style={{ flexShrink: 0, color: 'var(--accent-text)' }} />
       </button>
 
-      {progress.offerSample && (
+      {sampleOk && (
         <button onClick={trySample} disabled={sampleBusy} className="tile"
           style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', padding: '12px 14px', borderStyle: 'dashed' }}>
           <span className="row-icon"><Mic size={18} strokeWidth={2.2} /></span>

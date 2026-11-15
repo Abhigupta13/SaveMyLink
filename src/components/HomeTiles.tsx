@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { LayoutGrid, List } from 'lucide-react';
 import { NAV } from '@/lib/nav';
+import { featureForHref, isHiddenFeature } from '@/lib/features';
+import { useUser } from '@/components/UserContext';
 import { useNavIntent } from '@/components/NavIntentContext';
 
 /* The vault, and only the vault: the places things are KEPT.
@@ -16,10 +18,14 @@ import { useNavIntent } from '@/components/NavIntentContext';
  * Neither is orphaned: Search stays on its FAB, and Import stays in the desktop rail, which draws
  * every NAV entry.
  */
-const TILES = NAV.filter(n => n.href !== '/import');
-
 export default function HomeTiles() {
   const { markNav } = useNavIntent();
+  const { hiddenFeatures } = useUser();
+  const tiles = NAV.filter(n => {
+    if (n.href === '/import') return false;
+    const feature = featureForHref(n.href);
+    return !feature || !isHiddenFeature(hiddenFeatures, feature);
+  });
   const [view, setView] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => { try { const v = localStorage.getItem('homeView'); if (v === 'list' || v === 'grid') setView(v); } catch {} }, []);
@@ -41,7 +47,7 @@ export default function HomeTiles() {
       </div>
 
       <div className={`tiles ${view}`}>
-        {TILES.map(({ href, Icon, title, desc }) => (
+        {tiles.map(({ href, Icon, title, desc }) => (
           <Link key={href} href={href} prefetch className="tile" onClick={() => markNav(href)}>
             <span className="tile-icon"><Icon size={view === 'grid' ? 22 : 24} strokeWidth={2.2} /></span>
             <span className="tile-text">

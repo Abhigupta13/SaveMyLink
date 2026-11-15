@@ -18,6 +18,8 @@ import { deleteProjectContent } from "@/lib/projectContent";
 import { dropAssignee } from "@/lib/dropAssignee";
 import { sinceDays } from "@/lib/activity";
 import { getServerSession } from "next-auth";
+import { featureIsHidden } from "@/actions/features";
+import { featureOffError } from "@/lib/features";
 import { revalidatePath } from "next/cache";
 import { claimTaskAssignments } from "@/actions/task";
 import { loadNotesForProject } from "@/actions/note";
@@ -112,6 +114,9 @@ export async function createProject(name: string) {
     await connectToDatabase();
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
+    if (await featureIsHidden(session.user.id, 'projects')) {
+      return { success: false, error: featureOffError('projects') };
+    }
     if (!name.trim()) return { success: false, error: 'Name required' };
 
     const project = await Project.create({

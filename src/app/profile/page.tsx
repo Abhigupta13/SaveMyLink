@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Lock, Unlock, Share2, FileText, BarChart3, BookOpen, Compass, Sparkles, Languages, BellRing, ChevronRight, ChevronDown, Smartphone, MessageSquareText } from 'lucide-react';
+import { Lock, Unlock, Share2, FileText, BarChart3, BookOpen, Compass, Sparkles, Languages, BellRing, ChevronRight, ChevronDown, Smartphone, MessageSquareText, Wallet, Mic, FolderOpen, CreditCard } from 'lucide-react';
+import { FEATURE_META, HIDEABLE, type HideableFeature } from '@/lib/features';
 import { getReminderDefault, setReminderDefault } from '@/actions/task';
 import ReminderPicker from '@/components/ReminderPicker';
 import { DEFAULT_CHOICE, type ReminderChoice } from '@/lib/reminderRule';
@@ -19,6 +20,13 @@ import { isNativeApp } from '@/lib/nativeBridge';
 import { amIAdmin } from '@/actions/admin';
 import { getJarvisConfirm, setJarvisConfirm } from '@/actions/jarvis';
 
+const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
+  expenses: Wallet,
+  mom: Mic,
+  projects: FolderOpen,
+  cards: CreditCard,
+};
+
 /**
  * Settings, grouped. It used to be thirteen full-width cards in one flat scroll — everything the
  * same size, so nothing read as more or less important than anything else, and "Delete my account"
@@ -31,7 +39,7 @@ import { getJarvisConfirm, setJarvisConfirm } from '@/actions/jarvis';
  */
 export default function ProfilePage() {
   const { toast } = useFeedback();
-  const { privateSafe, setPrivateSafe, setPinModalOpen } = useUser();
+  const { privateSafe, setPrivateSafe, setPinModalOpen, isFeatureOff, saveFeatureHidden } = useUser();
   const { status } = useSession();
   const [admin, setAdmin] = useState(false);
   const [askFirst, setAskFirst] = useState(true);   // Jarvis confirms before writing into a group
@@ -179,13 +187,55 @@ export default function ProfilePage() {
               <span className="row-icon"><MessageSquareText size={18} strokeWidth={2.2} /></span>
               <span className="set-row-text">
                 <span className="set-row-title">Save from SMS</span>
-                <span className="set-row-sub">Pick messages on this phone and save them as notes, tasks, or expenses</span>
+                <span className="set-row-sub">
+                  {isFeatureOff('expenses')
+                    ? 'Pick messages on this phone and save them as notes or tasks'
+                    : 'Pick messages on this phone and save them as notes, tasks, or expenses'}
+                </span>
               </span>
               <ChevronRight className="set-row-go" size={18} />
             </Link>
           </div>
         </section>
       )}
+
+      <section className="set-group">
+        <h2 className="set-label">Features</h2>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0 0 10px', fontWeight: 600 }}>
+          Turn a screen off to hide it. Nothing you already saved is deleted.
+        </p>
+        <div className="set-card">
+          {HIDEABLE.map(feature => {
+            const on = !isFeatureOff(feature);
+            const Icon = FEATURE_ICONS[feature];
+            return (
+              <label className="set-row" key={feature}>
+                <span className="row-icon"><Icon size={18} strokeWidth={2.2} /></span>
+                <span className="set-row-text">
+                  <span className="set-row-title">{FEATURE_META[feature].title}</span>
+                  <span className="set-row-sub">
+                    {on ? FEATURE_META[feature].desc : 'Hidden. What you already saved is still here.'}
+                  </span>
+                </span>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    aria-label={`${FEATURE_META[feature].title} ${on ? 'on' : 'off'}`}
+                    checked={on}
+                    onChange={async e => {
+                      const nextOn = e.target.checked;
+                      const ok = await saveFeatureHidden(feature, !nextOn);
+                      if (!ok) { toast('Could not save that', 'error'); return; }
+                      toast(nextOn ? `${FEATURE_META[feature].title} is back` : `${FEATURE_META[feature].title} is hidden`, 'success');
+                    }}
+                  />
+                  <span className="slider round"></span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="set-group">
         <h2 className="set-label">How the app behaves</h2>

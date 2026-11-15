@@ -105,13 +105,13 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 | Ordinary upload | 4MB | `src/lib/storage.ts` |
 | Meeting audio action | 30MB body limit | `next.config.ts` |
 
-There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension.
+There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`). Those four hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all four are on.
 
 ## Android SMS (Save from SMS)
 
 - **Who:** Signed-in user on the native APK only. The website cannot read SMS.
 - **When:** Only after the user opens `/sms-inbox` (linked from Profile in the app) and grants `READ_SMS` / `RECEIVE_SMS` at runtime.
-- **What leaves the phone:** Nothing until the user saves a chosen message as a note, task, or expense through the review sheet. No full inbox sync to MongoDB.
+- **What leaves the phone:** Nothing until the user saves a chosen message as a note, task, or expense through the review sheet. Expense is not offered while that person has hidden Expenses. No full inbox sync to MongoDB.
 - **What is not read:** RCS / Google Messages chat threads that are not stored as classic SMS in the Telephony provider.
 - **Fallback:** Share plain text from another app to `/capture` (no SMS permission).
 - **Local state:** Saved message ids are kept on device (`@capacitor/preferences`) to hide rows already filed into the vault.

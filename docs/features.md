@@ -23,7 +23,7 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 
 ## Meetings (the product)
 
-`/mom` and the recorder inside a project workspace.
+`/mom` and the recorder inside a project workspace. Profile can hide Meetings. Existing minutes and the tasks they already created stay. While it is hidden, the recorder is not offered inside a group either, and the sample meeting is not offered.
 
 1. Record or upload audio.
 2. Transcribe. Order: the user's Sarvam key or an admin grant (paid Hindi/Hinglish) when that path is available; otherwise Gemini audio; Groq Whisper as the floor. See [access.md](access.md) for who gets Sarvam.
@@ -45,7 +45,7 @@ Engineering rule from `DECISION.md`: do not regress this loop. Changes near `src
 
 ## Project groups
 
-`/projects` and `/projects/[id]`. A project is the only way to share. Personal records have no `projectId` and stay with their creator.
+`/projects` and `/projects/[id]`. A project is the only way to share. Personal records have no `projectId` and stay with their creator. Profile can hide Projects. Groups, and the tasks and notes already in them, stay. A direct link shows that the screen is off. Tasks and notes still list that work on their own screens.
 
 Workspace sections: Meetings, All tasks, Notes, Chat, People, What changed, Files, About. Owners can rename, invite, change roles, export PDF (`/projects/[id]/print`), and delete. Only the creator can delete the group.
 
@@ -60,7 +60,7 @@ Roles and the Private Safe rule are in [access.md](access.md).
 - **Notes** (`/notes`). Keep-style grid: tap a note to read the full text; edit when you want. The formatting bar (bold, italic, underline, lists, checklist, divider, table, text color) keeps the selection, including on a phone, and the saved HTML keeps that formatting. Checklist rows show real boxes on the grid and in read view — tap to tick without opening edit; checked lines strike through like Keep. In edit, Enter adds another checklist row. **Jarvis** can create note checklists (with a divider before and after the list), tables, and dividers — from HTML or from plain bullet / markdown table text. Pin, attachments, PDF text extraction, group and Private Safe options in a note options sheet, optional meeting link.
 - **Digi Locker** (`/d-locker`). Personal and group documents. Jarvis can read extracted PDF text when the person is allowed to see that file.
 - **Files** live in the uploader's Google Drive under `ALL-YOU-NEED/{personal, digilocker, <group>}`. No Drive connected means no upload. Reads go through `/api/files`. Detail in [tech.md](tech.md).
-- **Expenses** (`/expenses`). Personal ledger: spend and investment, categories, import, receipt extract, private flag. Amounts are shown in INR.
+- **Expenses** (`/expenses`). Personal ledger: spend and investment, categories, import, receipt extract, private flag. Amounts are shown in INR. Profile can hide this screen. The ledger stays, and turning it back on shows it again. While it is hidden, Save from SMS does not offer Expense and Jarvis will not log a new one.
 - **Contacts** (`/contacts`). Address book. People from projects show up. Invite email is offered, never sent automatically, and only to an address already saved as the caller's contact.
 
 ## Jarvis
@@ -77,7 +77,7 @@ Floating assistant (`JarvisWidget`) on signed-in screens except auth and the sus
 
 ## Profile, privacy pages, admin
 
-- **Profile** (`/profile`). Theme, column layout, Private Safe PIN, Google Drive connect, Sarvam key, Jarvis confirm toggle, reminder default, share-the-app (points at `/download`), account switcher, feedback, delete account.
+- **Profile** (`/profile`). Theme, column layout, Private Safe PIN, Google Drive connect, Sarvam key, Jarvis confirm toggle, reminder default, share-the-app (points at `/download`), account switcher, feedback, delete account. **Features** turns Expenses, Meetings, Projects, and Cards off or back on. Off hides the screen and the ways to create new items. Nothing already saved is deleted. Cards stays on unless that person turns it off.
 - **Your data** (`/your-data`). Plain explanation plus counts of what you filed into each group. Counts only — no titles or bodies. Starts the tour.
 - **Terms** (`/terms`, public). Says the operator can read stored content, the PIN is not encryption, files sit in the user's Google Drive, which AI providers are used, and that a deleted account's name, email, and role are kept 90 days.
 - **Notifications** (`/notifications`). In-app feed for group activity and messages. Not a push channel.
