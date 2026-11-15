@@ -1,27 +1,54 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const root = path.dirname(fileURLToPath(import.meta.url));
+
 /**
- * The test runner.
- *
- * `.mts` because package.json has no `"type": "module"` — a plain `.ts` config here would be read
- * as CommonJS and the ESM `export default` would not survive it.
- *
- * `resolve.tsconfigPaths` reads the `@/*` alias straight out of tsconfig.json rather than restating
- * it here. A second copy of the alias map is how a suite goes green against code that does not
- * build: the test resolver and the compiler disagree, and only one of them ships. (This replaced
- * the `vite-tsconfig-paths` plugin, which Vite now warns is redundant — it does this natively.)
- *
- * `environment: 'node'` — not jsdom, deliberately. Nothing here renders React. The permission rules
- * worth asserting live in pure modules under src/lib/, and the components that use them are covered
- * through the running app instead. See .claude/agents/backend-lead.md for the policy.
+ * Screens and client helpers that already lived in tests/unit before the suite was split.
+ * New client tests go in tests/frontend. New server tests go in tests/backend.
+ * Anything left under tests/unit is server-side, including the frozen self-check.
  */
+const frontendUnit = [
+  'tests/unit/cardFace.test.ts',
+  'tests/unit/cardFacePreview.test.ts',
+  'tests/unit/cardFacePreview.test.tsx',
+  'tests/unit/cardFields.test.ts',
+  'tests/unit/features.test.ts',
+  'tests/unit/feedbackPrompt.test.ts',
+  'tests/unit/mentionTrigger.test.ts',
+  'tests/unit/metadata.test.ts',
+  'tests/unit/nav.test.ts',
+  'tests/unit/noteHtml.test.ts',
+  'tests/unit/punctuality.test.ts',
+  'tests/unit/smsParse.test.ts',
+];
+
+const alias = { '@': path.resolve(root, 'src') };
+
+function project(name: 'backend' | 'frontend', include: string[], exclude?: string[]) {
+  return {
+    resolve: { alias },
+    test: {
+      name,
+      environment: 'node' as const,
+      include,
+      exclude,
+      // scripts/self-check.mjs is one backend case and walks the whole tree.
+      testTimeout: name === 'backend' ? 120_000 : 15_000,
+    },
+  };
+}
+
 export default defineConfig({
-  resolve: { tsconfigPaths: true },
   test: {
-    environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    // The self-check wrapper shells out to a second Node process and asserts ~611 things in it.
-    // The default 5s is not enough on a cold run.
-    testTimeout: 120_000,
+    projects: [
+      project(
+        'backend',
+        ['tests/backend/**/*.test.ts', 'tests/unit/**/*.test.ts'],
+        [...frontendUnit, 'tests/unit/**/*.test.tsx'],
+      ),
+      project('frontend', ['tests/frontend/**/*.test.ts', 'tests/frontend/**/*.test.tsx', ...frontendUnit]),
+    ],
   },
 });

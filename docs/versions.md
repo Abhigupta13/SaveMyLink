@@ -20,8 +20,10 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 - 16 Nov 2026 — Opening a card shows the card beside its fields. Updated `docs/features.md`.
 - 16 Nov 2026 — The cards list has no name under each card. An eye and a copy icon sit on the card. Updated `docs/features.md`.
+- 16 Nov 2026 — The run-suite skill runs typecheck, both test projects, and the lint budget, then lists each failure. Updated `docs/tech.md`.
 - 16 Nov 2026 — Under each card, the name, the eye, and Copy sit in one bordered row. The eye shows the number on that card. Updated `docs/features.md`.
 - 16 Nov 2026 — Cards in a row are the same size, and the name and Copy sit on one line under each card. Updated `docs/features.md`.
+- 16 Nov 2026 — `npm run suite` is the check before a production deploy: typecheck, backend tests, frontend tests, and the lint budget. Updated `docs/tech.md`.
 - 16 Nov 2026 — On a computer, a card edit shows the card beside the photo buttons, and the fields in two columns. Updated `docs/features.md`.
 - 16 Nov 2026 — On a computer, form popups use the width of the screen and keep Save in view. Phones keep the narrow dialog and the bottom sheet.
 - 16 Nov 2026 — View uploaded images opens the pictures chosen for a card, then closes. They are not left on the form and they are not saved. Updated `docs/features.md`.

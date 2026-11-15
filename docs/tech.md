@@ -35,7 +35,9 @@ src/components/  UI, auth screens, Capacitor listeners
 src/lib/         models, auth, access rules, Drive, AI, mail
 src/proxy.ts     session gate
 android/         Capacitor Android project
-tests/unit/      Vitest
+tests/backend/   Vitest server project: session gate, safe cookie, auth rules, frozen self-check
+tests/frontend/  Vitest client project: forms, cards, nav, expenses, caches
+tests/unit/      Older Vitest cases. Each file belongs to one of the two projects above.
 scripts/         dev wrapper, dead-link cron, self-check, Atlas migrate
 ```
 
@@ -193,10 +195,14 @@ Ship a new APK only when native code changes. Then bump `versionCode` and `versi
 | Script | Role |
 | --- | --- |
 | `npm run dev` | `scripts/dev-safe.js` |
-| `npm run verify` | `tsc`, Vitest, lint budget |
-| `npm run selfcheck` | `scripts/self-check.mjs` — invariants that must stay true without a database |
-| `npm test` | `tests/unit` |
+| `npm test` | Both Vitest projects, backend and frontend |
+| `npm run test:backend` | Server project, including `scripts/self-check.mjs` |
+| `npm run test:frontend` | Client project |
+| `npm run suite` | The check before a production deploy: `tsc`, both projects, lint budget. `npm run verify` is the same command. It stops at the first failure. The agent skill `.cursor/skills/run-suite` runs every step and lists the failures |
+| `npm run selfcheck` | `scripts/self-check.mjs` alone — invariants that must stay true without a database |
 | `node scripts/check-dead-links.js` | Weekly dead-link mark |
+
+The suite does not boot MongoDB and does not drive a browser. Server actions that need a database, and clicks through a real page, are still unproven here. A green suite means the pure rules on both sides still hold.
 
 There is no end-to-end browser suite in the repo.
 

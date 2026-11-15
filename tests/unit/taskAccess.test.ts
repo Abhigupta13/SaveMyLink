@@ -161,8 +161,8 @@ describe('the refusal actually reaches the user', () => {
   /* The bug exactly: an optimistic tick, a refusal, a refetch that puts the box back — and the
      error string dropped. Both task screens have to SAY something on that path. */
   for (const [label, ...p] of [
-    ['the tasks page', 'src', 'app', 'tasks', 'page.tsx'],
-    ['the project workspace', 'src', 'app', 'projects', '[id]', 'page.tsx'],
+    ['the tasks page', 'src', 'app', 'tasks', 'tasksClient.tsx'],
+    ['the project workspace', 'src', 'app', 'projects', '[id]', 'ProjectWorkspaceClient.tsx'],
   ] as [string, ...string[]][]) {
     test(`${label} tells the user when a toggle is refused`, () => {
       const src = read(...p);

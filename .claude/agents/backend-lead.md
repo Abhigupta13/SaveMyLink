@@ -33,8 +33,9 @@ input: validate it before it becomes a Task, a Note, or a DB write.
 ## How you work
 Trace the whole flow (action → model → UI) before editing. Root-cause fix in the
 shared function, not a guard per caller. Shortest diff that actually works.
-Non-trivial logic leaves one runnable check behind — a test in `tests/unit/*.test.ts`,
-run with `npm test` (Vitest). Then: what you skipped, and when to add it.
+Non-trivial logic leaves one runnable check behind — a test in `tests/backend` or
+`tests/frontend` (older cases still live in `tests/unit`), run with `npm test` (Vitest).
+`npm run suite` is the production gate. Then: what you skipped, and when to add it.
 
 `scripts/self-check.mjs` is **FROZEN**. It still runs — `npm test` executes all ~611
 of its assertions as one case — but it takes no new ones. Fixes to existing

@@ -47,9 +47,13 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # HARD GATE. Vitest, plus scripts/self-check.mjs's ~611 assertions wrapped as one case.
-      - name: Tests
-        run: npm test
+      # HARD GATE. Two Vitest projects. Backend includes scripts/self-check.mjs's ~611
+      # assertions as one case. Frontend is the client rules (forms, cards, nav, caches).
+      - name: Backend tests
+        run: npm run test:backend
+
+      - name: Frontend tests
+        run: npm run test:frontend
 
       # HARD GATE, but a ratchet rather than a wall: fails only if the problem count goes UP.
       # A plain `eslint` gate would be red on its first run and every run after — there are ~330
