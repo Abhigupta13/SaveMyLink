@@ -5,6 +5,7 @@ import { Mom } from '@/lib/models/Mom';
 import { Document } from '@/lib/models/Document';
 import { Event } from '@/lib/models/Event';
 import { Message } from '@/lib/models/Message';
+import { Card } from '@/lib/models/Card';
 import { deleteUploads } from '@/lib/storage';
 
 /**
@@ -41,5 +42,6 @@ export async function deleteProjectContent(projectId: Types.ObjectId | string, a
     // The group is going, so its conversation goes with it. Messages in a group that SURVIVES are
     // deliberately kept, name and all — that decision lives in the account-deletion path, not here.
     Message.deleteMany({ projectId }),
+    Card.deleteMany({ projectId }),
   ]);
 }

@@ -21,6 +21,7 @@ import { Project } from "@/lib/models/Project";
 import { Contact } from "@/lib/models/Contact";
 import { Document as Doc } from "@/lib/models/Document";
 import { Suggestion } from "@/lib/models/Suggestion";
+import { Card } from "@/lib/models/Card";
 
 /**
  * Numbers for /admin.
@@ -236,8 +237,8 @@ export async function getAdminStats(range?: RangeInput) {
 
     const [
       users, verified, newInRange, signupsByBucket,
-      links, notes, tasks, moms, docs, projects, contacts,
-      linksIn, notesIn, tasksIn, momsIn, docsIn, projectsIn, contactsIn,
+      links, notes, tasks, moms, docs, projects, contacts, cards,
+      linksIn, notesIn, tasksIn, momsIn, docsIn, projectsIn, contactsIn, cardsIn,
       extracted, fromMoms, fromMomsDone, fromMomsSigned,
       suggestions, suggestionsInRange, byKind,
       recentLinkUsers, recentNoteUsers, recentTaskUsers, recentMomUsers,
@@ -252,10 +253,12 @@ export async function getAdminStats(range?: RangeInput) {
 
       Link.countDocuments(), Note.countDocuments(), Task.countDocuments(),
       Mom.countDocuments(), Doc.countDocuments(), Project.countDocuments(), Contact.countDocuments(),
+      Card.countDocuments(),
 
       // The same collections, but only what was created inside the chosen window
       Link.countDocuments(inRange), Note.countDocuments(inRange), Task.countDocuments(inRange),
       Mom.countDocuments(inRange), Doc.countDocuments(inRange), Project.countDocuments(inRange), Contact.countDocuments(inRange),
+      Card.countDocuments(inRange),
 
       // Every action item the extractor ever proposed, confirmed or not
       Mom.aggregate([{ $group: { _id: null, n: { $sum: { $size: { $ifNull: ['$candidates', []] } } } } }]),
@@ -300,8 +303,8 @@ export async function getAdminStats(range?: RangeInput) {
         signups,
       },
       usage: {
-        links, notes, tasks, moms, docs, projects, contacts,
-        inRange: { links: linksIn, notes: notesIn, tasks: tasksIn, moms: momsIn, docs: docsIn, projects: projectsIn, contacts: contactsIn },
+        links, notes, tasks, moms, docs, projects, contacts, cards,
+        inRange: { links: linksIn, notes: notesIn, tasks: tasksIn, moms: momsIn, docs: docsIn, projects: projectsIn, contacts: contactsIn, cards: cardsIn },
       },
       loop: {
         meetings: moms,

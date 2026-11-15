@@ -120,7 +120,7 @@ export default async function YourDataPage() {
         <div className="g-card">
           <h3>Only you can see</h3>
           <p>
-            Every link you save. Everything in the Private Safe. Notes, tasks, documents and meetings
+            Every link you save. Everything in the Private Safe. Your cards. Notes, tasks, documents and meetings
             that are not filed under a group. Your contacts.
           </p>
         </div>

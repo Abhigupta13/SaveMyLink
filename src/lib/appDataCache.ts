@@ -13,6 +13,7 @@ export const AppCacheNs = {
   notifications: 'notifications',
   links: 'links',
   projectWorkspace: 'project-workspace',
+  cardsWorkspace: 'cards-workspace',
 } as const;
 
 export function invalidateLinksCache(): void {
@@ -53,6 +54,10 @@ export function invalidateSearchCache(): void {
   cacheInvalidateNamespace(AppCacheNs.search);
 }
 
+export function invalidateCardsCache(): void {
+  cacheInvalidateNamespace(AppCacheNs.cardsWorkspace);
+}
+
 /** Private safe or sign-out — personal lists must refetch. */
 export function invalidatePersonalDataCaches(): void {
   invalidateExpensesCache();
@@ -60,4 +65,5 @@ export function invalidatePersonalDataCaches(): void {
   invalidateTasksCache();
   invalidateMomsCache();
   invalidateSearchCache();
+  invalidateCardsCache();
 }

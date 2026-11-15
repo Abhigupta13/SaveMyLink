@@ -16,7 +16,7 @@ import { lockRemaining, afterWrongPin, afterCorrectPin, pinLockedMessage, PIN_LO
  * failing in the one direction that matters. Both ends of the toggle clear the same set — a
  * refresh on lock and not on unlock is how the two halves drift apart.
  */
-const SAFE_PATHS = ['/', '/links', '/notes', '/tasks', '/mom', '/d-locker', '/contacts'];
+const SAFE_PATHS = ['/', '/links', '/notes', '/tasks', '/mom', '/d-locker', '/contacts', '/cards'];
 const refreshSwappedLists = () => { for (const path of SAFE_PATHS) revalidatePath(path); };
 
 /**

@@ -222,6 +222,7 @@ const CAPTIONS: Record<(typeof PH_TILES)[number]['href'] | 'jarvis', { title: st
   // Longest line of the set: kept to two rendered lines at 320px so the caption block never jumps.
   '/mom': { title: 'Meetings write themselves', text: 'Record it. Tasks come out with names and dates.' },
   '/d-locker': { title: 'Papers in one place', text: 'Contracts, IDs, PDFs — a PIN on the private ones.' },
+  '/cards': { title: 'Numbers when you need them', text: 'Aadhaar, PAN, a card — tap and it copies.' },
   '/contacts': { title: 'The people you work with', text: 'Who is in which group, and what they can see.' },
   '/digest': { title: 'Your Monday morning', text: 'What you saved this week, what is due next.' },
   '/import': { title: 'Bring in what you have', text: 'Browser bookmarks and files, in one go.' },

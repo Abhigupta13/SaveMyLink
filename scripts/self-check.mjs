@@ -1211,7 +1211,7 @@ assert.ok(!AUDIO_MODELS.includes('gemini-3.5-flash'), '3.5 transliterates Englis
 
   // The manual must never contradict /terms — the Private Safe is a lock on a screen, not crypto.
   assert.ok(/not encryption/.test(HOW_IT_WORKS), 'the manual repeats the honest Private Safe line');
-  assert.ok(/never shared/.test(HOW_IT_WORKS), 'the manual states that links are never shared');
+  assert.ok(/a link is always private/.test(HOW_IT_WORKS), 'the manual states that a link is always private');
   assert.ok(EXTRA_PAGES.every(p => p.href.startsWith('/')), 'every extra destination is an in-app route');
 }
 
@@ -1605,7 +1605,7 @@ for (const [file, fn] of [['../src/components/MomSection.tsx', 'startRecording']
 
   // ONE list of what a projectId hangs off. The original bug was two delete paths with two
   // different lists, and the shorter one shipped.
-  for (const model of ['Note', 'Task', 'Mom', 'Document', 'Event', 'Message']) {
+  for (const model of ['Note', 'Task', 'Mom', 'Document', 'Event', 'Message', 'Card']) {
     assert.ok(content.includes(`${model}.deleteMany({ projectId })`), `${model} goes with the group`);
   }
 

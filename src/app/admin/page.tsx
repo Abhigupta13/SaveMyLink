@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { Bug, Lightbulb, MessageSquare, Link as LinkIcon, StickyNote, CheckSquare, Mic, Library, FolderOpen, Users, ArrowRight, Plus, Minus, Ban, RotateCcw, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bug, Lightbulb, MessageSquare, Link as LinkIcon, StickyNote, CheckSquare, Mic, Library, FolderOpen, Users, CreditCard, ArrowRight, Plus, Minus, Ban, RotateCcw, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAdminStats, listUsersForManage, setSarvamAccess, setUserSuspended, deleteUserAsAdmin } from '@/actions/admin';
 import { getSuggestions } from '@/actions/suggestion';
 import FeedbackScreenshot from '@/components/FeedbackScreenshot';
@@ -52,7 +52,7 @@ const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) 
 /** Stagger index for the CSS reveals — one variable, read by every animation in admin.css. */
 const step = (i: number) => ({ '--i': i } as CSSProperties);
 
-type UsageKey = 'links' | 'notes' | 'tasks' | 'moms' | 'docs' | 'projects' | 'contacts';
+type UsageKey = 'links' | 'notes' | 'tasks' | 'moms' | 'docs' | 'projects' | 'contacts' | 'cards';
 const USAGE: [UsageKey, string, typeof LinkIcon][] = [
   ['links', 'Links', LinkIcon],
   ['notes', 'Notes', StickyNote],
@@ -61,6 +61,7 @@ const USAGE: [UsageKey, string, typeof LinkIcon][] = [
   ['docs', 'Documents', Library],
   ['projects', 'Projects', FolderOpen],
   ['contacts', 'Contacts', Users],
+  ['cards', 'Cards', CreditCard],
 ];
 
 type Stats = Extract<Awaited<ReturnType<typeof getAdminStats>>, { success: true }>;

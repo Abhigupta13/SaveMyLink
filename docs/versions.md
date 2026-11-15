@@ -18,8 +18,25 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 16 Nov 2026 — Opening a card shows the card beside its fields. Updated `docs/features.md`.
+- 16 Nov 2026 — The cards list has no name under each card. An eye and a copy icon sit on the card. Updated `docs/features.md`.
+- 16 Nov 2026 — Under each card, the name, the eye, and Copy sit in one bordered row. The eye shows the number on that card. Updated `docs/features.md`.
+- 16 Nov 2026 — Cards in a row are the same size, and the name and Copy sit on one line under each card. Updated `docs/features.md`.
+- 16 Nov 2026 — On a computer, a card edit shows the card beside the photo buttons, and the fields in two columns. Updated `docs/features.md`.
 - 16 Nov 2026 — On a computer, form popups use the width of the screen and keep Save in view. Phones keep the narrow dialog and the bottom sheet.
+- 16 Nov 2026 — View uploaded images opens the pictures chosen for a card, then closes. They are not left on the form and they are not saved. Updated `docs/features.md`.
+- 16 Nov 2026 — From files on a card takes up to 2 pictures, one for each side. The second side fills only empty fields. Updated `docs/features.md`.
+- 16 Nov 2026 — A card photo is enlarged and sharpened on the device before it is read, so the number and the other fields come through. Updated `docs/features.md` and `docs/tech.md`.
+- 16 Nov 2026 — Take a photo on a card opens the camera, including on a computer. Updated `docs/features.md`.
+- 16 Nov 2026 — A card photo can be taken with the camera or chosen from files. Updated `docs/features.md`.
+- 16 Nov 2026 — A card can be filled from a photo. The picture is read on the device and is not saved. Updated `docs/features.md` and `docs/tech.md`.
 - 16 Nov 2026 — The nav highlights the page you opened on the first paint, instead of hydrating as Home and rebuilding. Updated `docs/tech.md`.
+- 16 Nov 2026 — The cards list fills the row: several cards across on a wide screen, one across on a phone. Updated `docs/features.md`.
+- 16 Nov 2026 — The CVV on a payment card stays masked until the eye is tapped, the same control that reveals the full number. Updated `docs/features.md`.
+- 16 Nov 2026 — A payment card is marked credit or debit. Every card stays on the account: there is no group picker, and a project does not list cards. Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
+- 16 Nov 2026 — A payment card picks its bank from a list, shows the CVV on the card picture next to the number, and inserts the slash in the expiry while typing. Updated `docs/features.md`.
+- 16 Nov 2026 — Cards draw themselves. A payment card uses the bank colour, chip, and network mark; Aadhaar uses the government-card layout, with an optional gender line. The number on the picture stays at the last 4 until the eye is tapped. Updated `docs/features.md`.
+- 16 Nov 2026 — Cards (`/cards`): save a credit or debit card, Aadhaar, PAN, voter ID, or a custom card and copy any field. Optional Private Safe. A card stays on the account. Profile can hide the screen; it stays on unless turned off. Jarvis is not given the numbers. Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
 - 16 Nov 2026 — Profile can hide Expenses, Meetings, and Projects. The screens and new-item paths go away; existing records stay. Updated `docs/features.md` and `docs/access.md`.
 - 24 Oct 2026 — Notes: divider and table in the editor; Jarvis builds checklists (with dividers), tables, and dividers in note bodies. Updated `docs/features.md`.
 - 24 Oct 2026 — Notes checklists behave like Google Keep: boxes on the grid, tick in read view, strikethrough when done, Enter adds a row in edit. Updated `docs/features.md`.

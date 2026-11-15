@@ -16,6 +16,8 @@ Snapshot: 24 October 2026. Package `allyouneed` at `0.1.0`.
 | Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app` |
 | Host | Vercel, region `bom1` (`vercel.json`). Canonical origin `https://allyouneedvault.vercel.app` |
 
+Card photos are enlarged and sharpened in the browser, then read with Tesseract.js (`src/lib/readCardImage.ts`, parsed in `src/lib/cardScan.ts`). The picture is not uploaded and is not sent to Gemini.
+
 Next 16 renamed middleware to proxy. The session gate is `src/proxy.ts`. Which paths skip the session lives in `src/lib/sessionGate.ts`. It also sets `x-pathname` to the request path so the nav's first paint matches the page that was opened. Read `node_modules/next/dist/docs/` before using a Next API this codebase has not already used. `AGENTS.md` calls that out.
 
 Server Actions are the API. `'use server'` modules live in `src/actions/`. REST is only auth, native handoff, Drive OAuth, and the file proxy.
@@ -83,6 +85,7 @@ All schemas are in `src/lib/models/`.
 | Message, ChatRead | Group chat and read cursor |
 | Event | Activity trail for a group |
 | Expense | Personal money row. Optional receipt document |
+| Card | Payment or ID card. Nickname plus fields. Personal only. Private flag is personal |
 | Contact | Address book |
 | Suggestion | Feedback, including screenshot metadata |
 | JarvisSession | Assistant transcript per user |
@@ -104,6 +107,7 @@ Personal rows are owned by `userId` and have no `projectId`. Shared rows carry `
 | `mom.ts` | Upload, transcribe, extract, confirm, delete |
 | `jarvis.ts` | Ask, confirmed writes, voice, sessions |
 | `expense.ts` | Ledger and receipt extract |
+| `card.ts` | Cards: save, update, delete. Search gets a last-4, not the number. A card is never filed into a project |
 | `contact.ts` | Contacts and the optional invite |
 | `drive.ts` | Drive status and disconnect |
 | `search.ts`, `notifications.ts` | Search and the in-app feed |

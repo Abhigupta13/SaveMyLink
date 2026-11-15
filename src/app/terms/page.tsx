@@ -13,23 +13,23 @@ export const metadata: Metadata = {
  */
 const SECTIONS: [string, string[]][] = [
   ['What this app is', [
-    'ALL YOU NEED keeps your links, notes, tasks, meetings, documents and contacts in one place, on both the web and the Android app. The two are the same account and stay in sync.',
+    'ALL YOU NEED keeps your links, notes, tasks, meetings, documents, cards and contacts in one place, on both the web and the Android app. The two are the same account and stay in sync.',
     'It is built for work and for the rest of your life equally. Nothing you save is assumed to be work.',
   ]],
   ['What is yours alone', [
-    'By default everything you create belongs only to you. Other people using the app cannot see your links, notes, tasks, documents or contacts.',
-    'A project is the only thing that changes this. Anything you put into a project becomes visible to the people on that project, and to nobody else. You choose who is on it.',
+    'By default everything you create belongs only to you. Other people using the app cannot see your links, notes, tasks, documents, cards or contacts.',
+    'A project is the only thing that changes this. Anything you put into a project becomes visible to the people on that project, and to nobody else. You choose who is on it. Cards stay on your account and are not put into a project.',
     'Items marked private, and anything in the Private Safe, are hidden behind your 4-digit PIN and are not shown in the normal view until you unlock it.',
   ]],
   ['What we can see', [
-    'We host the app, so your links, notes, tasks, contacts, meeting transcripts and group chat messages sit in a database we operate. Being straight about what that means: the Private Safe PIN hides content inside the app, but it is not encryption — someone with direct access to our servers could read what is stored, including the items you marked private.',
+    'We host the app, so your links, notes, tasks, contacts, meeting transcripts, group chat messages and card numbers sit in a database we operate. Card numbers include credit and debit cards, Aadhaar, PAN, voter ID, and any custom card. Being straight about what that means: the Private Safe PIN hides content inside the app, but it is not encryption — someone with direct access to our servers could read what is stored, including the items you marked private and including those card numbers.',
     'Uploaded files are the one exception, and deliberately so — they are not in our database at all. See “Files and uploads” below.',
     'We do not read your content, and we do not sell it, share it or use it to train anything. But we would rather tell you the limits of that promise than let you assume a stronger one.',
     'If you handle something you would not want any service operator to be able to read, keep it somewhere built for that.',
   ]],
   ['Meetings and AI features', [
     'When you record a meeting, the audio is sent to a speech-to-text provider to be transcribed and is not kept afterwards. The transcript and summary are stored in your account.',
-    'Jarvis and the meeting summariser send the relevant parts of your own saved content to an AI provider to answer your question or produce a summary. Only what is needed for that request is sent.',
+    'Jarvis and the meeting summariser send the relevant parts of your own saved content to an AI provider to answer your question or produce a summary. Only what is needed for that request is sent. Card numbers are not sent to Jarvis or to any AI provider.',
     'Providers we use for this are Google (Gemini), Groq and — for Hindi and Hinglish meetings — Sarvam AI. They process the request and return a result; your content is not used to train their models under the terms we use.',
     'If you supply your own API key for a paid transcription provider, that key is stored encrypted, never shown back to you in full, and never sent to your browser. Usage on your own key is billed to you directly by that provider, not by us, and you can revoke it from their dashboard at any time.',
   ]],

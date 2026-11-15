@@ -7,12 +7,15 @@ import Task from "@/lib/models/Task";
 import { Project } from "@/lib/models/Project";
 import { Mom } from "@/lib/models/Mom";
 import { Note } from "@/lib/models/Note";
+import { Card } from "@/lib/models/Card";
 import { escapeRegex } from "@/lib/regex";
 import { hasSafe } from "@/lib/safeCookie";
 import { privateFilter } from "@/lib/privacy";
 import { getServerSession } from "next-auth";
 import { myProjectFilter } from "@/lib/projectAccess";
 import { projectNameMap, sharedLabel } from "@/lib/visibility";
+import { featureIsHidden } from "@/actions/features";
+import { listHint, CARD_TYPE_META, isCardType } from "@/lib/cardFields";
 
 // One search across links, tasks, projects (name+notes), and MOM transcripts
 export async function searchAll(q: string) {
@@ -20,7 +23,7 @@ export async function searchAll(q: string) {
   if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
   const userId = session.user.id;
   const email = (session.user.email || '').toLowerCase();
-  if (!q.trim()) return { success: true, links: [], notes: [], tasks: [], projects: [], moms: [] };
+  if (!q.trim()) return { success: true, links: [], notes: [], tasks: [], projects: [], moms: [], cards: [] };
 
   await connectToDatabase();
   const regex = new RegExp(escapeRegex(q.trim()), 'i');
@@ -46,7 +49,7 @@ export async function searchAll(q: string) {
   // Where an assignee branch may look: my own personal work, or a group I can actually open.
   const reachable = [{ projectId: null }, { projectId: { $in: projectIds } }];
 
-  const [links, tasks, moms, notes] = await Promise.all([
+  const [links, tasks, moms, notes, cardRows] = await Promise.all([
     Link.find(linkQuery).populate('category', 'name color').sort({ createdAt: -1 }).limit(20).lean(),
     Task.find({
       $and: [
@@ -78,12 +81,27 @@ export async function searchAll(q: string) {
         { $or: [{ title: regex }, { body: regex }] },
       ],
     }).sort({ updatedAt: -1 }).limit(20).lean(),
+    (await featureIsHidden(userId, 'cards')) ? [] : Card.find({
+      userId,
+      ...personal,
+      $or: [{ nickname: regex }, { 'fields.value': regex }, { 'fields.label': regex }],
+    }).select('nickname type fields').sort({ updatedAt: -1 }).limit(20).lean(),
   ]);
 
   const projects = myProjects.filter(p => regex.test(p.name) || regex.test(p.notes || ''));
   const projectNames = projectNameMap(myProjects);
   // A shared row says which group can see it — silently mixing personal and shared is the bug
   const tag = (r: any) => ({ ...r, projectName: sharedLabel(r, projectNames) });
+  // A search hit names the card. It does not carry the number — that stays on /cards.
+  const cards = cardRows.flatMap((row: { _id: unknown; nickname?: string; type?: string; fields?: { key: string; value: string; secret?: boolean }[] }) => {
+    if (!isCardType(row.type)) return [];
+    return [{
+      _id: String(row._id),
+      nickname: row.nickname || 'Card',
+      typeLabel: CARD_TYPE_META[row.type].title,
+      hint: listHint(row.type, row.fields || []),
+    }];
+  });
 
   return {
     success: true,
@@ -92,5 +110,6 @@ export async function searchAll(q: string) {
     tasks: JSON.parse(JSON.stringify(tasks.map(tag))),
     projects: JSON.parse(JSON.stringify(projects)),
     moms: JSON.parse(JSON.stringify(moms.map(tag))),
+    cards,
   };
 }

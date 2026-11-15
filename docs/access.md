@@ -64,7 +64,7 @@ Personal record (no `projectId`): only the `userId` on the row. A missing projec
 
 ## Private Safe
 
-A 4-digit PIN on the user. It hides and shows **personal** private rows (links, categories, notes, tasks, meetings, documents, contacts, expenses). It is not encryption. `/terms` says the operator can read stored content, including the safe.
+A 4-digit PIN on the user. It hides and shows **personal** private rows (links, categories, notes, tasks, meetings, documents, contacts, expenses, cards). It is not encryption. `/terms` says the operator can read stored content, including the safe. Jarvis is not given card values, locked or unlocked.
 
 Rules in `src/lib/privacy.ts`:
 
@@ -120,6 +120,6 @@ There is no feature-flag service. Per-user switches that exist: `jarvisConfirmSh
 
 Self-serve on Profile, or admin delete. Requires re-auth and the PIN if one is set.
 
-Removed: links, notes, tasks, meetings, documents, contacts, PIN, Sarvam key, and the user's files from app access. Groups they created are handed to the oldest co-owner, otherwise the oldest member is promoted, otherwise the group is deleted after a warning.
+Removed: links, notes, tasks, meetings, documents, contacts, cards, PIN, Sarvam key, and the user's files from app access. Groups they created are handed to the oldest co-owner, otherwise the oldest member is promoted, otherwise the group is deleted after a warning. Cards are personal, so deleting the account removes them.
 
 Kept 90 days, then purged: name, email, and the role captured on the delete screen. `/terms` states this.

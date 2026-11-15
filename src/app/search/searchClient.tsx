@@ -94,7 +94,7 @@ function SearchPageInner() {
         <Search size={20} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} aria-hidden="true" />
         <input
           type="text" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="Links, tasks, projects, meeting transcripts…"
+          placeholder="Links, tasks, cards, projects, meeting transcripts…"
           aria-label="Search everything"
           autoFocus
         />
@@ -118,7 +118,9 @@ function SearchPageInner() {
             card(p._id, () => router.push('/tasks'), p.name, p.notes?.slice(0, 120)))}
           {section('Meetings (MOM)', results.moms, (m: any) =>
             card(m._id, () => router.push('/mom'), m.title, m.summary?.slice(0, 100) || 'transcript match', m.projectName))}
-          {!results.links?.length && !results.notes?.length && !results.tasks?.length && !results.projects?.length && !results.moms?.length && (
+          {section('Cards', results.cards, (c: any) =>
+            card(c._id, () => router.push('/cards'), c.nickname, [c.typeLabel, c.hint].filter(Boolean).join(' · ')))}
+          {!results.links?.length && !results.notes?.length && !results.tasks?.length && !results.projects?.length && !results.moms?.length && !results.cards?.length && (
             <p style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '40px', fontWeight: 600 }}>Nothing found for “{q}”.</p>
           )}
         </>
