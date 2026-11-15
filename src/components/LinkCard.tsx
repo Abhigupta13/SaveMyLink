@@ -209,12 +209,14 @@ export default function LinkCard({ link, categories, privateSafe = false }: { li
             </div>
 
             <form onSubmit={handleUpdate} className="modal-form">
+              <div className="modal-split">
               {link.previewImageUrl && (
                 <div className="modal-preview-container">
                   <img src={link.previewImageUrl} alt="Preview" className="modal-preview-image" />
                 </div>
               )}
 
+              <div className="modal-split-fields">
               <div className="modal-url-row">
                 <span className="modal-url-label">link</span>
                 <input 
@@ -263,6 +265,8 @@ export default function LinkCard({ link, categories, privateSafe = false }: { li
                   </div>
                   <span className="switch-label">Mark as Private Link 🔒</span>
                 </label>
+              </div>
+              </div>
               </div>
               <div className="modal-footer">
                 <button 
