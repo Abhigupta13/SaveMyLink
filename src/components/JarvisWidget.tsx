@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Sparkles, X, Send, ArrowUpRight, Mic, Square, Volume2, VolumeX, Trash2, MessageSquare, Users } from 'lucide-react';
 import {
@@ -19,6 +19,7 @@ import { getProjects } from '@/actions/project';
 import { markIntro } from '@/actions/intro';
 import { formatTime, formatDay } from '@/lib/time';
 import { ownsItsFrame } from '@/lib/nav';
+import { useNavIntent } from '@/components/NavIntentContext';
 
 type Mode = 'idle' | 'capturing';
 type Tab = 'chat' | 'sessions';
@@ -76,7 +77,7 @@ function WisprWaveform({ active }: { active: boolean }) {
 export default function JarvisWidget() {
   const { status } = useSession();
   const router = useRouter();
-  const pathname = usePathname();
+  const { effectivePath } = useNavIntent();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -708,7 +709,7 @@ export default function JarvisWidget() {
   // A suspended account keeps a session object with no `user` on it, so `status` still reads
   // 'authenticated' — the assistant would float over the one screen meant to be a dead end. Every
   // action behind it refuses anyway; offering it is a button that can only fail.
-  if (status !== 'authenticated' || ownsItsFrame(pathname)) return null;
+  if (status !== 'authenticated' || ownsItsFrame(effectivePath)) return null;
 
   const statusLabel =
     busy ? 'Thinking…'
