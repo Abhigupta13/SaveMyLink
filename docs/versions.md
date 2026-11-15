@@ -19,6 +19,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 ## Unreleased
 
 - 16 Nov 2026 — On a computer, form popups use the width of the screen and keep Save in view. Phones keep the narrow dialog and the bottom sheet.
+- 16 Nov 2026 — The nav highlights the page you opened on the first paint, instead of hydrating as Home and rebuilding. Updated `docs/tech.md`.
 - 24 Oct 2026 — Notes: divider and table in the editor; Jarvis builds checklists (with dividers), tables, and dividers in note bodies. Updated `docs/features.md`.
 - 24 Oct 2026 — Notes checklists behave like Google Keep: boxes on the grid, tick in read view, strikethrough when done, Enter adds a row in edit. Updated `docs/features.md`.
 - 24 Oct 2026 — Android Save from SMS (`/sms-inbox`): optional classic SMS inbox, pick messages to save as notes, tasks, or expenses. Updated `docs/features.md`, `docs/access.md`, and `docs/tech.md`.

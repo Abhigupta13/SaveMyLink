@@ -6,7 +6,7 @@ import { adminEmails } from '@/lib/isAdmin';
 /**
  * The one screen a suspended account can reach.
  *
- * Deliberately outside the proxy matcher and holding no session of its own: by the time somebody
+ * The proxy does not require a session on this page, and the page holds no session of its own: by the time somebody
  * lands here `auth.ts` has already refused them, so there is nothing to read about them and nothing
  * to leak. It is a static page and says the same words to anyone who types the URL.
  *

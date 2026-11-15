@@ -1,17 +1,49 @@
-import { withAuth } from "next-auth/middleware"
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server"
+import { withAuth, type NextRequestWithAuth } from "next-auth/middleware"
+import { isPublicPath } from "@/lib/sessionGate"
 
 /* Next 16 renamed the `middleware` convention to `proxy`; the old filename still works but is
    deprecated. The runtime here is nodejs and cannot be configured, which is fine — withAuth only
-   verifies the session cookie. */
-export default withAuth({
-  pages: {
-    signIn: "/auth/signin",
+   verifies the session cookie.
+
+   `x-pathname` is the path the nav paints on the first server render. `usePathname()` can come
+   back as `/` from that render while the browser is already on the page that was requested, and
+   the rail then hydrates the wrong tab. The header is the request URL, overwritten here so a
+   caller cannot supply their own. It only chooses which tab looks selected. Every page the nav
+   can show has to pass through here, including the public ones, or a missing header is read as
+   Home and the same mismatch comes back. */
+
+function continueWithPath(req: NextRequest) {
+  const headers = new Headers(req.headers)
+  headers.set('x-pathname', req.nextUrl.pathname)
+  return NextResponse.next({ request: { headers } })
+}
+
+const guard = withAuth(
+  function proxy(req: NextRequest) {
+    return continueWithPath(req)
   },
-})
+  {
+    pages: {
+      signIn: "/auth/signin",
+    },
+  },
+)
+
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  if (isPublicPath(req.nextUrl.pathname)) return continueWithPath(req)
+  // withAuth stamps `nextauth` on the request. Next calls this function with a plain NextRequest.
+  return guard(req as NextRequestWithAuth, event)
+}
 
 // Everything is behind auth except the pages a stranger has to be able to reach: the landing page,
 // the auth screens, the APK download and the terms it links to. A download link that demands a
 // login before it will hand over the app is a link nobody installs.
+//
+// The matcher only skips files. Public pages still enter `proxy` so they can stamp `x-pathname`;
+// `isPublicPath` is what lets them through without a session. `suspended` is public for the same
+// reason `auth` is: the person who needs to read it is, by definition, the person this gate has
+// just refused. Behind the gate it would bounce them to the sign-in page they cannot get past.
 //
 // Files are excluded by having an extension rather than by name. The old list named favicon.ico
 // and app-debug.apk one at a time, and so missed app/icon.svg and app/apple-icon.png — Next
@@ -29,21 +61,9 @@ export default withAuth({
 //
 // This is narrower than it looks — those are the only two routes under api/drive. `api/files` stays
 // behind the gate, because that one hands out file bytes.
-// Each literal is followed by `(?:/|$)` so it matches a whole path SEGMENT, not a prefix. Without
-// that boundary the exemptions leak to any route that merely starts with the same characters —
-// `/downloads`, `/authors`, `/terms-of-service`, `/api/drives` would all have been waved past the
-// gate. None of those exist today, which is exactly what makes it worth fixing now: the failure
-// direction is "accidentally public", and whoever adds one of those routes in six months would
-// inherit it silently. Same class of bug as the `startsWith('/auth')` one in lib/nav.ts.
-//
-// The last two alternatives stay OUTSIDE the boundary group on purpose — they are shapes, not path
-// literals. `.*\.[a-z0-9]+$` is "anything with a file extension" (that is what keeps the APK, the
-// favicon and app/icon.svg reachable to a signed-out visitor), and `$` is the landing page.
 export const config = {
   matcher: [
-    // `suspended` is public for the same reason `auth` is: the person who needs to read it is, by
-    // definition, the person this gate has just refused. Behind the gate it would bounce them to
-    // the sign-in page they cannot get past, and the screen explaining that would never be seen.
-    "/((?!(?:api/auth|api/drive|auth|terms|download|suspended|_next/static|_next/image)(?:/|$)|.*\\.[a-z0-9]+$|$).*)",
-  ]
+    '/',
+    '/((?!_next/static|_next/image|.*\\.[a-z0-9]+$).*)',
+  ],
 }

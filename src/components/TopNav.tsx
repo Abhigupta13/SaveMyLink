@@ -127,14 +127,15 @@ export default function TopNav() {
   const isActive = (path: string) =>
     path === '/' ? effectivePath === '/' : effectivePath.startsWith(path);
   const goSearch = () => {
-    if (pathname === '/links') setShowSearchBar(v => !v);
+    if (effectivePath === '/links') setShowSearchBar(v => !v);
     else push('/search');
   };
 
   // The landing, the auth pages and the suspended screen carry their own brand; other public pages
-  // get the bare strip.
-  if (!session || ownsItsFrame(pathname)) {
-    if (pathname === '/' || ownsItsFrame(pathname)) return null;
+  // get the bare strip. Painted from effectivePath so the first server HTML and the first client
+  // render describe the same page — see NavIntentProvider.
+  if (!session || ownsItsFrame(effectivePath)) {
+    if (effectivePath === '/' || ownsItsFrame(effectivePath)) return null;
     return (
       <>
         <header className="topbar">
@@ -173,7 +174,7 @@ export default function TopNav() {
       {/* Phone: brand header on every tab except Home (Home has it in the greeting, and the bell
           with it). The bell rides along here rather than becoming an eighth bottom tab or a third
           FAB — the tab row is already seven wide and the FAB column already overlaps content. */}
-      {pathname !== '/' && (
+      {effectivePath !== '/' && (
         <div className="phone-head">
           <Wordmark className="phone-wordmark" size={20} />
           <NotificationsBell className="phone-bell" />
@@ -195,7 +196,7 @@ export default function TopNav() {
       </nav>
 
       {/* Links search strip (toggled from the rail / top bar while on /links) */}
-      {showSearchBar && pathname === '/links' && (
+      {showSearchBar && effectivePath === '/links' && (
         <div className="search-strip">
           <div className="search-container" style={{ height: '44px', borderRadius: '14px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)', flex: 1 }}>
             <span className="search-icon" style={{ opacity: 0.5 }}><Search size={18} /></span>
@@ -209,13 +210,13 @@ export default function TopNav() {
       {/* Not on the settings page. This searches links — the bar it opens says "Search your
           links…" — and on /profile it was a shortcut to somewhere else that cost 66px of every
           row, wrapping "Where your files are kept" onto two lines just to stay clear of it. */}
-      {pathname !== '/profile' && (
+      {effectivePath !== '/profile' && (
         <button className={`search-fab ${showSearchBar ? 'active' : ''}`} onClick={goSearch} title="Search" aria-label="Search">
           <Search size={20} strokeWidth={2.4} />
         </button>
       )}
 
-      {pathname === '/links' && (
+      {effectivePath === '/links' && (
         <div className="fab-container">
           <button className="fab-btn" onClick={() => setIsModalOpen(true)} title="Add Link"><Plus size={32} strokeWidth={3} /></button>
         </div>

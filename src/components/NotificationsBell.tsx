@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bell } from 'lucide-react';
+import { useNavIntent } from '@/components/NavIntentContext';
 import { unreadNotificationCount } from '@/actions/notifications';
 import { AppCacheNs } from '@/lib/appDataCache';
 import { cacheGet, cacheIsFresh, cacheSet } from '@/lib/clientQueryCache';
@@ -32,6 +33,7 @@ export default function NotificationsBell({
 }: { className?: string; variant?: 'icon' | 'rail' }) {
   const [count, setCount] = useState(0);
   const pathname = usePathname();
+  const { effectivePath } = useNavIntent();
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +59,7 @@ export default function NotificationsBell({
   /* 9+ rather than a three-digit number: the badge rides on a small control, and the difference
      between 40 and 400 unread changes nothing about what the person does next. */
   const badge = count > 0 && <span className="bell-badge" aria-hidden="true">{count > 9 ? '9+' : count}</span>;
-  const active = pathname === '/notifications';
+  const active = effectivePath === '/notifications';
 
   if (variant === 'rail') {
     return (

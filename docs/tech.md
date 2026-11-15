@@ -16,7 +16,7 @@ Snapshot: 24 October 2026. Package `allyouneed` at `0.1.0`.
 | Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app` |
 | Host | Vercel, region `bom1` (`vercel.json`). Canonical origin `https://allyouneedvault.vercel.app` |
 
-Next 16 renamed middleware to proxy. The session gate is `src/proxy.ts`. Read `node_modules/next/dist/docs/` before using a Next API this codebase has not already used. `AGENTS.md` calls that out.
+Next 16 renamed middleware to proxy. The session gate is `src/proxy.ts`. Which paths skip the session lives in `src/lib/sessionGate.ts`. It also sets `x-pathname` to the request path so the nav's first paint matches the page that was opened. Read `node_modules/next/dist/docs/` before using a Next API this codebase has not already used. `AGENTS.md` calls that out.
 
 Server Actions are the API. `'use server'` modules live in `src/actions/`. REST is only auth, native handoff, Drive OAuth, and the file proxy.
 

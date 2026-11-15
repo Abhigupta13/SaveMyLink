@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
 import Loading from '@/components/ui/Loading';
+import { useNavIntent } from '@/components/NavIntentContext';
 import { routeTitle } from '@/lib/routeTitle';
 
 /**
@@ -9,8 +9,8 @@ import { routeTitle } from '@/lib/routeTitle';
  * that destination's title (when there is one) and the brand mark animation — not a generic wait.
  */
 export default function RouteLoadingShell() {
-  const pathname = usePathname();
-  const title = routeTitle(pathname);
+  const { effectivePath } = useNavIntent();
+  const title = routeTitle(effectivePath);
 
   return (
     <div className="page route-shell" aria-busy="true">

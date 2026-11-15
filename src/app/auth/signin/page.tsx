@@ -18,8 +18,8 @@ function SigninInner() {
   const router = useRouter();
   const params = useSearchParams();
   // Arriving from "Add another account": the previous account is parked in `back` and this
-  // browser is deliberately signed out so NextAuth can sign somebody new in. /auth is outside
-  // the proxy matcher, so a session-less visit here works.
+  // browser is deliberately signed out so NextAuth can sign somebody new in. The proxy does not
+  // require a session on /auth, so a session-less visit here works.
   const adding = params.get('add') === '1';
   const back = Number(params.get('back'));
   const backSlot = Number.isInteger(back) && back >= 0 && back <= 3 ? back : null;

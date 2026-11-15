@@ -18,7 +18,7 @@ import JarvisWidget from "@/components/JarvisWidget";
 import Tour from "@/components/Tour";
 import { NavIntentProvider } from "@/components/NavIntentContext";
 import { FeedbackProvider } from "@/components/ui/Feedback";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { Inter, Plus_Jakarta_Sans, Fraunces } from "next/font/google";
@@ -57,6 +57,8 @@ export default async function RootLayout({
 
   // Handed to SessionProvider so client pages start with the session already in hand.
   const session = await getServerSession(authOptions);
+  // A missing header means `/` — the landing page, and any request that never reached the proxy.
+  const initialPath = (await headers()).get('x-pathname') || '/';
 
   return (
     <html
@@ -82,7 +84,7 @@ export default async function RootLayout({
                 <NetworkGate />
                 {/* Registers the exit-time feedback prompt that BackButtonListener consults. */}
                 <ExitFeedback />
-                <NavIntentProvider>
+                <NavIntentProvider initialPath={initialPath}>
                   <Suspense fallback={null}>
                     <TopNav />
                   </Suspense>
