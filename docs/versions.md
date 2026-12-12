@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `6` / `1.5`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `8` / `1.6.1`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.
@@ -18,6 +18,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 12 Dec 2026 — Android in-app updates: Get the update downloads the published APK and opens the installer without Chrome (APK 1.6+); versioned APK URL and no-store header; `/download` install copy fixed. Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
 - 12 Dec 2026 — Lighter offline snapshots (50 MB cap, field allowlists) plus Digi Locker names/links in the cold-start viewer — not Drive file bytes. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 12 Dec 2026 — Android offline personal lists: last-loaded cards, notes, tasks, expenses, and links on the phone (read-only cold start via `capacitor-web/offline.html`; web uses IndexedDB while a tab is open). APK `7` / `1.6`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 12 Dec 2026 — Android Google sign-in after logout stays in the Custom Tab handoff (no WebView OAuth fallback to Chrome); return uses an Android intent URL and `/auth/native/done`. Updated `docs/tech.md`.

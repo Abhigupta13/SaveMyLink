@@ -42,13 +42,12 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 6,
-  versionName: '1.5',
+  versionCode: 8,
+  versionName: '1.6.1',
   notes: [
-    'Save from SMS asks before reading messages, and opens settings when access is blocked.',
-    'Save from SMS reads classic text messages more reliably on OnePlus and similar phones.',
-    'Sign in with Google without leaving the app.',
-    'Downloads and shared links open properly instead of doing nothing.',
+    'Save from SMS — Allow SMS access opens the permission prompt on your phone.',
+    'Open cards, notes, tasks, expenses, links, and Digi Locker names with mobile data off — after you opened them once while online.',
+    'Digi Locker file contents are not on the phone; only names and links. Reconnect to view files or change anything.',
   ],
 };
 
@@ -82,3 +81,8 @@ export const installedCode = (info: { build?: unknown } | null | undefined): num
 
 /** The key under which a dismissal is remembered, scoped to the version it dismissed. */
 export const dismissKey = (versionCode: number) => `updateDismissed:${versionCode}`;
+
+/** Same-origin APK URL with a cache-busting query keyed to the published versionCode. */
+export function publishedApkUrl(latest: Release = LATEST): string {
+  return `/app-debug.apk?v=${latest.versionCode}`;
+}

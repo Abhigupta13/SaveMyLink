@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LATEST, updateAvailable, installedCode, dismissKey } from '@/lib/appRelease';
+import { LATEST, updateAvailable, installedCode, dismissKey, publishedApkUrl } from '@/lib/appRelease';
 
 /**
  * This drives a prompt that asks a person to re-download an APK and walk past Android's "this file
@@ -88,6 +88,18 @@ describe('installedCode', () => {
     for (const junk of [undefined, null, {}, { build: '' }, { build: 'x' }, { build: 0 }, { build: -1 }]) {
       expect(installedCode(junk as { build?: unknown })).toBeNull();
     }
+  });
+});
+
+describe('publishedApkUrl', () => {
+  test('points at the debug APK with a version query', () => {
+    expect(publishedApkUrl()).toBe(`/app-debug.apk?v=${LATEST.versionCode}`);
+  });
+
+  test('next.config marks the APK no-store so browsers do not reuse an old file', () => {
+    const src = readFileSync(join(process.cwd(), 'next.config.ts'), 'utf8');
+    expect(src).toMatch(/app-debug\.apk/);
+    expect(src).toMatch(/no-store/);
   });
 });
 

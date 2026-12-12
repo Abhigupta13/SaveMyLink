@@ -80,16 +80,13 @@ const PERMISSIONS: [string, string][] = [
   ['Start after restart', 'Re-arms your pending reminders when the phone reboots.'],
   ['Receive shared links', 'Lets other apps send a link or plain text here through the share sheet.'],
   ['SMS (optional)', 'Only if you open Save from SMS in Profile and tap Allow SMS access. Reads classic text messages on this phone so you can pick which to save. Nothing is uploaded until you confirm. Chat (RCS) in Google Messages is not included. On some phones you may need Allow restricted settings in app info first.'],
+  ['Install updates', 'Only to replace this app with a newer build from this website when you tap Get the update. Not used to install other apps.'],
 ];
 
 const STEPS = [
-  // This one is first because it is the step that fails silently. Older copies of the app were
-  // signed with a key on one laptop; every build now uses a shared key, and Android refuses to
-  // install over an app signed by a different one. The refusal reads "App not installed", which
-  // sounds like a broken download and sends people back to try the same thing again.
-  'Already have it installed? Uninstall the old one first. This build is signed with a new key, and Android refuses to install over the old one — it just says "App not installed". Nothing is lost; your account lives on the server.',
   'Tap Download the app. Your browser may warn that this kind of file can harm your device — that appears for every app not from the Play Store. Choose Download anyway.',
-  'Open the downloaded file. Android will ask whether to allow installs from this source; turn it on for your browser, then come back and tap Install.',
+  'Open the downloaded file. If you already have ALL you need installed, the newer build should replace it — same icon, nothing deleted on the server. If Android says "App not installed", uninstall the old copy once, then install the file you just downloaded (often an APK signed on a different laptop before August 2026).',
+  'Android will ask whether to allow installs from your browser or from this app; turn it on for that source, then tap Install.',
   'Open the app and sign in with the same account you use here.',
   'Allow notifications, and enable “Alarms & reminders” when it asks. Without that, reminders arrive late.',
 ];

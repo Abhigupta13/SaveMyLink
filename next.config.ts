@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Content-Disposition", value: `attachment; filename="${apkFileName()}"` },
           { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          // Browsers reuse an old download when the URL never changes; updates then install nothing.
+          { key: "Cache-Control", value: "no-store" },
         ],
       },
     ];

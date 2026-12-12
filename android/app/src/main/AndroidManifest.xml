@@ -70,4 +70,6 @@
     <!-- SMS pick-to-save: read classic SMS on device only when the user opens that screen -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Install updates of this app from the published APK on our site (not third-party stores). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

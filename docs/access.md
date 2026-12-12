@@ -109,6 +109,13 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 
 There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`). Those five hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all five are on.
 
+## Android in-app update (APK 1.6+)
+
+- **Who:** Signed-in user on the native APK when the installed `versionCode` is behind `LATEST` in `src/lib/appRelease.ts`.
+- **What happens:** **Get the update** downloads `https://allyouneedvault.vercel.app/app-debug.apk` (or the same host as the loaded site on a preview) with a `?v=versionCode` query, then opens the system install sheet. Requires `REQUEST_INSTALL_PACKAGES` and one-time **allow installs from this source** for ALL you need if Android asks.
+- **Older APKs:** No `AppUpdate` plugin — the banner links to the versioned APK URL; the WebView may still route through Chrome until 1.6 is installed.
+- **Public `/download`:** Still reachable without a session; first-time install instructions. In-app updates use the same APK file as the download button.
+
 ## Android SMS (Save from SMS)
 
 - **Who:** Signed-in user on the native APK only. The website cannot read SMS.

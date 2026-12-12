@@ -24,7 +24,7 @@ Server Actions are the API. `'use server'` modules live in `src/actions/`. REST 
 
 `src/lib/models/registry.ts` recompiles a Mongoose model in dev when its schema object changes.
 
-`next.config.ts` externalizes `pdf-parse` / `pdfjs-dist`, sets server-action body limit to 30mb (meeting audio), and sets download headers for `public/app-debug.apk`.
+`next.config.ts` externalizes `pdf-parse` / `pdfjs-dist`, sets server-action body limit to 30mb (meeting audio), and sets download headers for `public/app-debug.apk` (`Content-Disposition`, `application/vnd.android.package-archive`, `Cache-Control: no-store`). `publishedApkUrl()` in `src/lib/appRelease.ts` appends `?v=versionCode` for cache busting.
 
 ## Layout
 
@@ -187,7 +187,7 @@ Google Cloud redirect URIs that must exist: `/api/auth/callback/google` and `/ap
 
 `capacitor.config.ts` points the WebView at the production origin. `CAP_SERVER_URL` (https only) overrides it for a tunnel. Deep link scheme: `com.allyouneed.app://`.
 
-Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
+Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. In-app `AppUpdate` (`AppUpdatePlugin` + `ApkInstaller`) downloads `public/app-debug.apk` from the production host only and launches the system installer; `REQUEST_INSTALL_PACKAGES` in the manifest; bridge in `src/lib/native/appUpdate.ts` and `UpdateBanner.tsx`. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
 
 Ship a new APK only when native code changes. Then bump `versionCode` and `versionName` in `android/app/build.gradle`, mirror both and the user-facing notes in `src/lib/appRelease.ts`, and replace `public/app-debug.apk`. `tests/unit/appRelease.test.ts` fails if Gradle and `LATEST` disagree. `.github/workflows/android.yml` checks the committed APK.
 
