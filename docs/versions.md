@@ -18,6 +18,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 12 Dec 2026 — Android Google sign-in after logout stays in the Custom Tab handoff (no WebView OAuth fallback to Chrome); return uses an Android intent URL and `/auth/native/done`. Updated `docs/tech.md`.
 - 12 Dec 2026 — Save from SMS: dedicated native permission request (`requestSmsAccess`) so Allow SMS access opens the system prompt. Updated `docs/tech.md`.
 - 12 Dec 2026 — Save from SMS: tap-to-allow permission, app settings shortcut, sturdier inbox read on Android (APK 1.5). Updated `docs/features.md`, `docs/access.md`, and `docs/tech.md`.
 - 12 Dec 2026 — The phone bottom bar puts Cards where Links used to be; Links stays on Home and the desktop rail. Updated `docs/features.md`.

@@ -20,7 +20,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
  *   verifier = random                                                    stores challenge
  *   challenge = sha256(verifier) ──▶ /api/auth/native/start ───────────▶  with the code
  *   (verifier stays in sessionStorage)   Google OAuth
- *                                    /api/auth/native/done
+ *                                    /auth/native/done
  *   deep link with code       ◀────── com.allyouneed.app://auth
  *   /complete?code=&verifier= ─────────────────────────────────────────▶  sha256(verifier)
  *                                                                        must equal challenge
@@ -39,11 +39,30 @@ export const NATIVE_CODE_TTL_MS = 2 * 60 * 1000;
 /** The scheme declared in AndroidManifest.xml and android/app/src/main/res/values/strings.xml. */
 export const NATIVE_SCHEME = 'com.allyouneed.app';
 
+/** Matches appId in capacitor.config.ts; pins Android intent:// links to this install. */
+export const NATIVE_PACKAGE = NATIVE_SCHEME;
+
 export const nativeAuthDeepLink = (code: string) =>
   `${NATIVE_SCHEME}://auth?code=${encodeURIComponent(code)}`;
 
 export const nativeDriveDeepLink = (to: string) =>
   `${NATIVE_SCHEME}://drive?to=${encodeURIComponent(to)}`;
+
+/**
+ * Chrome Custom Tabs often block script navigation to a bare custom scheme. An Android intent URL
+ * is the form Chrome will actually dispatch back to this package.
+ */
+export function nativeAndroidIntentFromDeepLink(deepLink: string): string {
+  try {
+    const parsed = new URL(deepLink);
+    const action = parsed.host || parsed.pathname.replace(/^\/+/, '');
+    const qs = parsed.search ? parsed.search.slice(1) : '';
+    const path = qs ? `${action}?${qs}` : action;
+    return `intent://${path}#Intent;scheme=${NATIVE_SCHEME};package=${NATIVE_PACKAGE};end`;
+  } catch {
+    return deepLink;
+  }
+}
 
 /** 256 bits, url-safe, for both the code and the verifier. */
 export const newSecret = () => randomBytes(32).toString('base64url');

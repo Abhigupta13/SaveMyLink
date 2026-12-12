@@ -4,7 +4,7 @@ import { isPublicPath } from '@/lib/sessionGate';
 
 describe('session gate', () => {
   test('a stranger can open the landing page, auth, download, terms, and the suspended screen', () => {
-    for (const path of ['/', '/auth', '/auth/signin', '/auth/signup', '/terms', '/download', '/suspended']) {
+    for (const path of ['/', '/auth', '/auth/signin', '/auth/signup', '/auth/native/done', '/terms', '/download', '/suspended']) {
       expect(isPublicPath(path), path).toBe(true);
     }
   });

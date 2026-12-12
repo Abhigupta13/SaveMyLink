@@ -14,7 +14,7 @@ import { useSearchParams } from 'next/navigation';
  * this calls signIn() exactly as GoogleButton does on the web, and the two paths are now the same
  * code with a different callbackUrl.
  *
- * The callbackUrl carries the PKCE-style challenge through to /api/auth/native/done, which mints
+ * The callbackUrl carries the PKCE-style challenge through to /auth/native/done, which mints
  * the one-time code and bounces back into the app over the deep link. See lib/nativeAuth.
  *
  * Reachable signed-out: `auth` is exempt from the proxy gate in src/proxy.ts.
@@ -30,7 +30,7 @@ function Start() {
   useEffect(() => {
     if (!CHALLENGE.test(challenge)) return;
     // Not awaited on purpose: signIn navigates this tab to Google and never resolves normally.
-    signIn('google', { callbackUrl: `/api/auth/native/done?challenge=${challenge}` })
+    signIn('google', { callbackUrl: `/auth/native/done?challenge=${challenge}` })
       .catch(() => setFailed(true));
   }, [challenge]);
 

@@ -122,7 +122,8 @@ Personal rows are owned by `userId` and have no `projectId`. Shared rows carry `
 | Path | Role |
 | --- | --- |
 | `/api/auth/[...nextauth]` | NextAuth |
-| `/api/auth/native/handoff`, `/api/auth/native/done` | Android Custom Tab finishes Google sign-in and deep-links back |
+| `/api/auth/native/handoff` | WebView mints a signed statement for Drive consent in a Custom Tab with no session |
+| `/auth/native/done` | Android Custom Tab finishes Google sign-in, mints a one-time code, intent-URL back into the app (`/api/auth/native/done` redirects here) |
 | `/api/drive/connect`, `/api/drive/callback` | Drive OAuth. Public at the proxy because the Custom Tab has no session cookie. Each route checks a session or a signed handoff |
 | `/api/files/[...key]` | Streams a file from the owner's Drive after an auth and ownership check |
 

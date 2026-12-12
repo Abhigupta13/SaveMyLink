@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
-import { startNativeGoogleSignIn } from '@/lib/nativeBridge';
+import { isNativeApp, startNativeGoogleSignIn } from '@/lib/nativeBridge';
 
 /**
  * Rendered only when Google credentials are configured (see authProviders()).
@@ -14,18 +14,28 @@ import { startNativeGoogleSignIn } from '@/lib/nativeBridge';
  */
 export default function GoogleButton({ label }: { label: string }) {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const start = async () => {
     setLoading(true);
-    // Falls through to the web flow when this is not the app, and also when the Custom Tab could
-    // not be opened at all — on the web that is the right behaviour, and in the app it produces
-    // Google's own error rather than a button that does nothing.
-    if (await startNativeGoogleSignIn()) return;
+    setError('');
+    if (await isNativeApp()) {
+      // signIn('google') inside the WebView sends accounts.google.com to full Chrome via
+      // Capacitor's external browser hand-off, and callbackUrl '/' leaves the person signed in on
+      // the website with no deep link back. Custom Tab or an error — never that fallback.
+      if (await startNativeGoogleSignIn()) return;
+      setLoading(false);
+      setError('Could not open Google sign-in. Use your email and password, or try again.');
+      return;
+    }
     signIn('google', { callbackUrl: '/' });
   };
 
   return (
     <>
+      {error ? (
+        <div className="auth-banner error" style={{ marginBottom: '12px' }}>{error}</div>
+      ) : null}
       <button type="button" className="google-btn" disabled={loading}
         onClick={() => { void start(); }}>
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">

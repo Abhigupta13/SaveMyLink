@@ -24,53 +24,51 @@ export default function NativeAuthListener() {
     let disposed = false;
     let remove: (() => void) | undefined;
 
+    const handleDeepLink = (raw: string) => {
+      if (!raw || disposed) return;
+
+      let parsed: URL;
+      try {
+        parsed = new URL(raw);
+      } catch {
+        return;
+      }
+      if (parsed.protocol !== 'com.allyouneed.app:') return;
+
+      void closeNativeTab();
+
+      const action = parsed.host || parsed.pathname.replace(/^\/+/, '');
+
+      if (action === 'auth') {
+        const code = parsed.searchParams.get('code');
+        if (!code) {
+          window.location.assign('/auth/signin?error=' + encodeURIComponent('That sign-in could not be completed. Please try again.'));
+          return;
+        }
+        const verifier = takeVerifier();
+        if (!verifier) {
+          window.location.assign('/auth/signin?error=' + encodeURIComponent('That sign-in could not be completed. Please try again.'));
+          return;
+        }
+        void signIn('native-handoff', { code, verifier, callbackUrl: '/' });
+        return;
+      }
+
+      if (action === 'drive') {
+        const to = parsed.searchParams.get('to') || '/profile';
+        window.location.assign(to.startsWith('/') && !to.startsWith('//') ? to : '/profile');
+      }
+    };
+
     const attach = async () => {
       const { Capacitor } = await import('@capacitor/core');
       if (!Capacitor.isNativePlatform()) return;
       const { App } = await import('@capacitor/app');
 
-      const handle = await App.addListener('appUrlOpen', ({ url }) => {
-        if (!url || disposed) return;
+      const launch = await App.getLaunchUrl();
+      if (launch?.url) handleDeepLink(launch.url);
 
-        let parsed: URL;
-        try {
-          parsed = new URL(url);
-        } catch {
-          return;   // not a URL we put in front of Android; leave it alone
-        }
-        if (parsed.protocol !== 'com.allyouneed.app:') return;
-
-        // The tab has done its job either way. Close it before navigating so the person is not
-        // left looking at a Chrome page while the app changes underneath it.
-        void closeNativeTab();
-
-        // URL parses `scheme://auth?x` with "auth" as the host, not the pathname.
-        const action = parsed.host || parsed.pathname.replace(/^\/+/, '');
-
-        if (action === 'auth') {
-          const code = parsed.searchParams.get('code');
-          const verifier = takeVerifier();
-          if (!code || !verifier) {
-            // Reaching here means the code arrived without the secret half — either a stale link,
-            // or another app claiming this scheme and forwarding it on. Refuse quietly; the server
-            // would reject it anyway, and there is nothing the person can usefully do about it.
-            window.location.assign('/auth/signin?error=' + encodeURIComponent('That sign-in could not be completed. Please try again.'));
-            return;
-          }
-          // Through NextAuth rather than a route of our own, so the session cookie is minted by
-          // NextAuth on the same terms as a password sign-in. See lib/nativeRedeem.ts for why
-          // that indirection is the point and not an accident.
-          void signIn('native-handoff', { code, verifier, callbackUrl: '/' });
-          return;
-        }
-
-        if (action === 'drive') {
-          const to = parsed.searchParams.get('to') || '/profile';
-          // Only ever a same-site path. It came back through a URL bar, so it is untrusted input
-          // however friendly it looks.
-          window.location.assign(to.startsWith('/') && !to.startsWith('//') ? to : '/profile');
-        }
-      });
+      const handle = await App.addListener('appUrlOpen', ({ url }) => handleDeepLink(url));
 
       remove = () => { void handle.remove(); };
     };

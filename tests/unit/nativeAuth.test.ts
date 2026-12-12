@@ -1,7 +1,8 @@
 import { describe, test, expect, beforeAll } from 'vitest';
 import {
   hashSecret, newSecret, secretMatches, signHandoff, readHandoff,
-  nativeAuthDeepLink, nativeDriveDeepLink, HANDOFF_TTL_MS,
+  nativeAuthDeepLink, nativeDriveDeepLink, nativeAndroidIntentFromDeepLink,
+  HANDOFF_TTL_MS,
 } from '@/lib/nativeAuth';
 
 /**
@@ -79,7 +80,7 @@ describe('the Drive handoff token', () => {
    */
   test('a tampered payload is refused', () => {
     const token = signHandoff(ALICE);
-    const [v, payload, sig] = token.split('.');
+    const [v, , sig] = token.split('.');
     const forged = Buffer.from(JSON.stringify({ uid: BOB, exp: Date.now() + HANDOFF_TTL_MS }), 'utf8')
       .toString('base64url');
     expect(readHandoff(`${v}.${forged}.${sig}`)).toBeNull();
@@ -125,5 +126,14 @@ describe('deep links', () => {
   test('encode their arguments', () => {
     expect(nativeAuthDeepLink('a&b=c')).toBe('com.allyouneed.app://auth?code=a%26b%3Dc');
     expect(nativeDriveDeepLink('/x?y=1&z=2')).toContain('%26');
+  });
+
+  test('build Android intent URLs Chrome will dispatch back to the app', () => {
+    expect(nativeAndroidIntentFromDeepLink(nativeAuthDeepLink('abc'))).toBe(
+      'intent://auth?code=abc#Intent;scheme=com.allyouneed.app;package=com.allyouneed.app;end',
+    );
+    expect(nativeAndroidIntentFromDeepLink(nativeDriveDeepLink('/profile'))).toBe(
+      'intent://drive?to=%2Fprofile#Intent;scheme=com.allyouneed.app;package=com.allyouneed.app;end',
+    );
   });
 });
