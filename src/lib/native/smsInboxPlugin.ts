@@ -13,6 +13,7 @@ export interface SmsInboxRow {
 export interface SmsInboxPlugin {
   checkPermissions(): Promise<{ sms: SmsPermissionState }>;
   requestPermissions(): Promise<{ sms: SmsPermissionState }>;
+  requestSmsAccess(): Promise<{ sms: SmsPermissionState }>;
   listInbox(options?: { limit?: number }): Promise<{ messages: SmsInboxRow[] }>;
   openAppSettings(): Promise<void>;
   startListening(): Promise<void>;

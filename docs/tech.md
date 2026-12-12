@@ -186,7 +186,7 @@ Google Cloud redirect URIs that must exist: `/api/auth/callback/google` and `/ap
 
 `capacitor.config.ts` points the WebView at the production origin. `CAP_SERVER_URL` (https only) overrides it for a tunnel. Deep link scheme: `com.allyouneed.app://`.
 
-Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
+Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
 
 Ship a new APK only when native code changes. Then bump `versionCode` and `versionName` in `android/app/build.gradle`, mirror both and the user-facing notes in `src/lib/appRelease.ts`, and replace `public/app-debug.apk`. `tests/unit/appRelease.test.ts` fails if Gradle and `LATEST` disagree. `.github/workflows/android.yml` checks the committed APK.
 

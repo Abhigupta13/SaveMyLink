@@ -16,8 +16,11 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.Map;
 
 @CapacitorPlugin(
     name = "SmsInbox",
@@ -29,6 +32,33 @@ public class SmsInboxPlugin extends Plugin {
 
     private BroadcastReceiver smsReceiver;
     private boolean listening;
+
+    /**
+     * Capacitor's generic requestPermissions() resolves through a PermissionCallback on the plugin
+     * class. Defining our own callback here avoids a silent reject on some WebView builds.
+     */
+    @PluginMethod
+    public void requestSmsAccess(PluginCall call) {
+        if (hasReadSmsPermission() && hasReceiveSmsPermission()) {
+            call.resolve(resolveSmsPermStates());
+            return;
+        }
+        requestPermissionForAlias("sms", call, "smsPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void smsPermissionCallback(PluginCall call) {
+        call.resolve(resolveSmsPermStates());
+    }
+
+    private JSObject resolveSmsPermStates() {
+        JSObject permissionsResultJSON = new JSObject();
+        Map<String, PermissionState> permissionsResult = getPermissionStates();
+        for (Map.Entry<String, PermissionState> entry : permissionsResult.entrySet()) {
+            permissionsResultJSON.put(entry.getKey(), entry.getValue());
+        }
+        return permissionsResultJSON;
+    }
 
     @PluginMethod
     public void listInbox(PluginCall call) {

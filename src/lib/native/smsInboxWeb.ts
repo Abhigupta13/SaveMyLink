@@ -6,6 +6,7 @@ const unavailable = () => Promise.reject(new Error('SMS inbox is only available 
 const SmsInboxWeb: SmsInboxPlugin = {
   checkPermissions: async () => ({ sms: 'denied' }),
   requestPermissions: async () => ({ sms: 'denied' }),
+  requestSmsAccess: unavailable,
   listInbox: unavailable,
   openAppSettings: unavailable,
   startListening: unavailable,

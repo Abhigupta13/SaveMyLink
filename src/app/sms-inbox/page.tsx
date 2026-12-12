@@ -134,9 +134,15 @@ export default function SmsInboxPage() {
       } else {
         setPerm(norm === 'denied' ? 'denied' : 'needs_access');
       }
-    } catch {
+    } catch (err) {
       setPerm('denied');
-      toast('Could not request SMS access', 'error');
+      const detail = err instanceof Error ? err.message : '';
+      toast(
+        detail.includes('PermissionCallback') || detail.includes('not implemented')
+          ? 'This app build is too old for Save from SMS. Install the latest APK from Download, then try again.'
+          : 'Could not open the SMS permission prompt. Tap Open app settings below and allow SMS.',
+        'error',
+      );
     } finally {
       setAskBusy(false);
     }

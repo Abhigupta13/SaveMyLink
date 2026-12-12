@@ -16,18 +16,28 @@ export async function smsInboxAvailable(): Promise<boolean> {
   return isNativeApp();
 }
 
+function readSmsPerm(result: { sms?: SmsPermissionState }): SmsPermissionState {
+  return result.sms ?? 'prompt';
+}
+
 export async function getSmsPermission(): Promise<SmsPermissionState> {
   if (smsMockEnabled()) return smsMockGetPermission();
   if (!(await isNativeApp())) return 'denied';
-  const { sms } = await SmsInboxNative.checkPermissions();
-  return sms;
+  try {
+    return readSmsPerm(await SmsInboxNative.checkPermissions());
+  } catch {
+    return 'prompt';
+  }
 }
 
 export async function requestSmsPermission(): Promise<SmsPermissionState> {
   if (smsMockEnabled()) return smsMockRequestPermission();
   if (!(await isNativeApp())) return 'denied';
-  const { sms } = await SmsInboxNative.requestPermissions();
-  return sms;
+  try {
+    return readSmsPerm(await SmsInboxNative.requestSmsAccess());
+  } catch {
+    return readSmsPerm(await SmsInboxNative.requestPermissions());
+  }
 }
 
 export async function listSmsInbox(limit = 100): Promise<SmsInboxRow[]> {
