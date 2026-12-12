@@ -1,0 +1,505 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+      body { margin: 0; padding: 28px; background: #12141a; font-family: "Segoe UI", sans-serif; }
+      .grid { display: grid; grid-template-columns: 420px 420px; gap: 22px; width: 880px; }
+      .slot { width: 420px; }
+      .cards-page { padding-bottom: 120px; }
+.cards-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.cards-head h1 { margin: 0; }
+.cards-tools { display: flex; gap: 8px; margin: 12px 0 16px; }
+.cards-tools .field { flex: 1; min-width: 0; }
+.cards-tools select.field { max-width: 180px; }
+.cards-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 18px 16px;
+  align-items: stretch;
+}
+.face-item { position: relative; width: 100%; min-width: 0; }
+.face-hit {
+  display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit;
+  text-align: left; cursor: pointer; font: inherit; border-radius: 18px;
+}
+.face-hit:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 3px; }
+/* One proportion for every card in the row, so the name and Copy line up. */
+.face-hit .cf {
+  aspect-ratio: 1.62 / 1;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+}
+.face-hit .cf-uid,
+.face-hit .cf-pan,
+.face-hit .cf-voter,
+.face-hit .cf-dl,
+.face-hit .cf-passport,
+.face-hit .cf-custom { display: flex; flex-direction: column; }
+.face-hit .cf-passport-page { flex: 1; min-height: 0; }
+.face-hit .cf-uid-body,
+.face-hit .cf-pan-body,
+.face-hit .cf-voter-body,
+.face-hit .cf-dl-body,
+.face-hit .cf-passport-body {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 8px 12px;
+}
+.face-hit .cf-uid-head { margin-bottom: 4px; }
+.face-hit .cf-ashoka { width: 28px; height: 28px; }
+.face-hit .cf-uidai-sun { width: 26px; height: 26px; }
+.face-hit .cf-id-frame { width: 44px; height: 54px; }
+.face-hit .cf-id-frame-signature { width: 52px; height: 28px; }
+.face-hit .cf-pan-holo,
+.face-hit .cf-mrz,
+.face-hit .cf-id-frame-signature,
+.face-hit .cf-gov-lbl { display: none; }
+.face-hit .cf-slogan { display: none; }
+.face-hit .cf-pay { min-height: 0; }
+.face-hit .cf-custom { padding: 12px 12px 44px; gap: 8px; min-height: 0; }
+/* Compact band: drop Hindi and extra subtitles in the list tile. */
+.face-hit .cf-hi,
+.face-hit .cf-voter-kind,
+.face-hit .cf-passport-sub,
+.face-hit .cf-pan-sub { display: none; }
+.face-hit .cf-dl-head-txt .cf-dl-kind {
+  display: block; font-size: 0.5rem; line-height: 1.15; letter-spacing: 0.03em; margin-top: 1px;
+}
+.face-hit .cf-pan-head,
+.face-hit .cf-voter-head,
+.face-hit .cf-dl-head,
+.face-hit .cf-passport-head,
+.face-hit .cf-uid-head { padding: 4px 8px; margin-bottom: 0; gap: 6px; flex-shrink: 0; }
+.face-hit .cf-uid-body { padding: 6px 10px 40px; gap: 4px; overflow: hidden; }
+.face-hit .cf-pan-body,
+.face-hit .cf-voter-body,
+.face-hit .cf-dl-body,
+.face-hit .cf-passport-body { padding: 6px 10px 40px; gap: 4px; overflow: hidden; }
+.face-hit .cf-primary { flex-shrink: 0; min-width: 0; }
+.face-hit .cf-facts {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; align-content: start;
+}
+.face-hit .cf-fact-full { grid-column: 1 / -1; min-width: 0; }
+.face-hit .cf-uid-name,
+.face-hit .cf-dl-name {
+  font-size: clamp(0.72rem, 4.2cqi, 0.9rem); line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.face-hit .cf-uid-num,
+.face-hit .cf-pan-num,
+.face-hit .cf-voter-epic,
+.face-hit .cf-dl-num,
+.face-hit .cf-passport-num {
+  font-size: clamp(0.72rem, 4.4cqi, 1rem);
+}
+.face-hit .cf-uid-line,
+.face-hit .cf-passport-row { margin-top: 0; font-size: clamp(0.62rem, 3.6cqi, 0.75rem); min-width: 0; }
+.face-hit .cf-uid-line span,
+.face-hit .cf-passport-row span { font-size: clamp(0.52rem, 3cqi, 0.6rem); }
+.face-hit .cf-uid-addr,
+.face-hit .cf-dl-addr-txt {
+  margin-top: 0; font-size: clamp(0.62rem, 3.5cqi, 0.72rem); line-height: 1.28;
+  -webkit-line-clamp: 2;
+}
+.face-hit .cf-dl-rel { font-size: clamp(0.58rem, 3.4cqi, 0.68rem); }
+.face-hit .cf-dl-rel-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-hit .cf-dl-meta { display: contents; }
+.face-hit .cf-dl-meta-item { min-width: 0; }
+.face-hit .cf-dl-addr-txt { -webkit-line-clamp: 2; }
+.face-hit .cf-primary .cf-num-row { margin-top: 2px; align-items: center; }
+.face-hit .cf-pan-main .cf-k { display: none; }
+.face-hit .cf-pan-meta { display: contents; }
+.face-hit .cf-pan-meta > div { min-width: 0; }
+.face-hit .cf-passport-fields { display: contents; }
+.face-hit .cf-passport-row-detail,
+.face-hit .cf-passport-pno-detail { display: none; }
+.face-hit .cf-passport-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-hit .cf-voter-mid { margin: 0; }
+.face-hit .cf-voter-mid .cf-uid-line { display: none; }
+.face-hit .cf-custom-line {
+  font-size: clamp(0.65rem, 3.8cqi, 0.78rem); min-width: 0;
+}
+.face-hit .cf-custom-line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face-hit .cf-custom-rows.cf-facts { display: flex; flex-direction: column; }
+.face-hit .cf-custom-rows { flex: 1; min-height: 0; overflow: hidden; gap: 4px; }
+.face-hit .cf-pan-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.face-acts {
+  position: absolute; right: 10px; bottom: 10px; z-index: 2;
+  display: flex; gap: 6px;
+}
+/* Payment cards print the expiry in that corner. Sit the icons beside the chip instead. */
+.is-payment .face-acts { top: 64px; bottom: auto; }
+.face-act {
+  width: 32px; height: 32px; padding: 0; border-radius: 999px; cursor: pointer;
+  display: grid; place-items: center; color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(12, 12, 16, 0.55);
+  backdrop-filter: blur(6px);
+}
+.face-act:hover { background: rgba(12, 12, 16, 0.78); }
+.face-act:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.cards-meta { display: flex; gap: 8px; align-items: center; color: var(--text-secondary); font-size: 0.8rem; font-weight: 650; }
+.cards-hint { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.cf-stage { margin-bottom: 14px; max-width: 420px; }
+.cf-stage .cf {
+  aspect-ratio: 1.62 / 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cf-stage .cf-pay { min-height: 0; }
+.cf-stage .cf-custom { min-height: 0; }
+.cf-stage .cf-passport-page { flex: 1; min-height: 0; }
+.cf-primary { min-width: 0; }
+.cf-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.cf-fact-full { grid-column: 1 / -1; min-width: 0; }
+
+.cf {
+  position: relative; width: 100%; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  container-type: inline-size;
+}
+.cf-pay {
+  aspect-ratio: 1.62 / 1;
+  min-height: 188px;
+  padding: 16px 18px 14px;
+  color: #fff;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  background:
+    radial-gradient(90% 80% at 100% 0%, var(--cf-glow), transparent 58%),
+    linear-gradient(155deg, var(--cf-from), var(--cf-via) 46%, var(--cf-to));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.cf-pay::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.16), transparent 34%, transparent 62%, rgba(255, 255, 255, 0.05));
+}
+.cf-pay > * { position: relative; z-index: 1; }
+.cf-pay-top, .cf-pay-bot, .cf-chip-row, .cf-num-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cf-pay-bank { min-width: 0; }
+.cf-bank {
+  font-size: 0.92rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cf-detail { font-size: 0.68rem; font-weight: 650; opacity: 0.72; margin-top: 2px; }
+.cf-chip { width: 42px; height: 31px; display: block; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25)); }
+.cf-wave { width: 22px; height: 22px; margin-left: 10px; opacity: 0.85; }
+.cf-chip-row { justify-content: flex-start; }
+.cf-num {
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 650;
+  font-size: clamp(0.8rem, 4.9cqi, 1.28rem);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-width: 0;
+}
+.cf-cvv-block { flex-shrink: 0; text-align: right; }
+.cf-cvv-block .cf-k { margin-bottom: 0; }
+.cf-cvv { font-size: clamp(0.8rem, 4.9cqi, 1.28rem); letter-spacing: 0.16em; }
+.cf-k { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.62; margin-bottom: 2px; }
+.cf-holder, .cf-exp { font-size: 0.78rem; font-weight: 750; letter-spacing: 0.08em; }
+.cf-holder { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-empty { opacity: 0.45; }
+.cf-eye {
+  flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 999px; cursor: pointer;
+  display: grid; place-items: center; color: inherit;
+  background: rgba(255, 255, 255, 0.16);
+}
+.cf-eye:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cf-brand-net { font-weight: 850; letter-spacing: 0.08em; font-size: 1rem; font-style: italic; }
+.cf-net-visa { font-style: italic; letter-spacing: 0.14em; }
+.cf-net-rupay { font-style: normal; letter-spacing: 0.01em; font-weight: 800; }
+.cf-net-rupay::after {
+  content: ""; display: block; height: 3px; margin-top: 2px; border-radius: 99px;
+  background: linear-gradient(90deg, #ff9933, #fff, #138808);
+}
+.cf-net-amex {
+  font-style: normal; font-size: 0.72rem; letter-spacing: 0.12em;
+  border: 1.5px solid rgba(255, 255, 255, 0.8); padding: 3px 6px; border-radius: 3px;
+}
+.cf-mc { position: relative; width: 38px; height: 24px; display: inline-block; flex-shrink: 0; }
+.cf-mc i { position: absolute; top: 0; width: 24px; height: 24px; border-radius: 50%; }
+.cf-mc i:first-child { left: 0; background: #eb001b; }
+.cf-mc i:last-child { right: 0; background: #f79e1b; }
+
+.cf-uid, .cf-pan, .cf-voter, .cf-dl, .cf-passport { color: #1c1917; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.16); border: 1px solid rgba(28, 25, 23, 0.12); }
+.cf-tri { display: grid; grid-template-columns: 1fr 1fr 1fr; height: 7px; flex-shrink: 0; }
+.cf-tri i:nth-child(1) { background: #ff9933; }
+.cf-tri i:nth-child(2) { background: #fff; box-shadow: inset 0 0 0 1px #ece7df; }
+.cf-tri i:nth-child(3) { background: #138808; }
+.cf-uid {
+  background:
+    radial-gradient(120% 90% at 80% 20%, rgba(10, 61, 145, 0.06), transparent 55%),
+    linear-gradient(180deg, #fffef9, #f3ecdf);
+}
+.cf-uid::after {
+  content: ""; position: absolute; inset: 12% 8% 18%; pointer-events: none; opacity: 0.05;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 240'%3E%3Cpath fill='%230a3d91' d='M60 30c40-18 88-8 110 28 16 26 8 64-20 88-36 30-88 34-124 8C10 128 4 84 28 54 36 42 48 36 60 30z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.cf-uid-body, .cf-voter-body, .cf-pan-body, .cf-dl-body, .cf-passport-body { padding: 10px 12px 12px; position: relative; z-index: 1; }
+.cf-uid-head, .cf-uid-mid, .cf-voter-mid { display: flex; align-items: flex-start; gap: 10px; }
+.cf-uid-head { margin-bottom: 10px; align-items: center; }
+.cf-ashoka { width: 34px; height: 34px; flex-shrink: 0; }
+.cf-uid-gov { flex: 1; min-width: 0; }
+.cf-hi { font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif; font-weight: 700; font-size: 0.95rem; line-height: 1.15; }
+.cf-en { font-size: 0.62rem; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: #57534e; }
+.cf-uidai-mark { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; }
+.cf-uidai-sun { width: 32px; height: 32px; display: block; }
+.cf-uidai-word b {
+  display: block; font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  font-size: 1.1rem; line-height: 1; color: #c2410c; font-weight: 800;
+}
+.cf-uidai-word small { font-size: 0.52rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #9a3412; }
+.cf-id-frame {
+  width: 56px; height: 70px; flex-shrink: 0; border-radius: 3px; overflow: hidden; position: relative;
+  border: 2px solid #9ca3af; box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px #d1d5db;
+  background:
+    repeating-linear-gradient(-45deg, #e7e2d8, #e7e2d8 3px, #f3efe6 3px, #f3efe6 6px);
+}
+.cf-id-frame span {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 0.52rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #78716c;
+}
+.cf-id-frame-signature { width: 88px; height: 36px; align-self: flex-end; }
+.cf-gov-field { min-width: 0; margin-top: 6px; }
+.cf-gov-lbl {
+  display: block; font-size: 0.55rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #78716c;
+}
+.cf-uid-no-block { margin-top: 8px; }
+.cf-uid-who { min-width: 0; flex: 1; }
+.cf-uid-name { font-weight: 800; font-size: 1rem; letter-spacing: -0.02em; line-height: 1.2; }
+.cf-uid-line { display: flex; gap: 8px; align-items: baseline; margin-top: 3px; font-size: 0.78rem; font-weight: 700; }
+.cf-uid-line span { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #78716c; }
+.cf-uid-num-row { margin-top: 12px; }
+.cf-uid-num {
+  flex: 1; text-align: center;
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 800; font-size: clamp(0.95rem, 5.6cqi, 1.45rem);
+  letter-spacing: 0.14em; font-variant-numeric: tabular-nums; color: #1c1917;
+}
+.cf-uid .cf-eye, .cf-pan .cf-eye, .cf-voter .cf-eye, .cf-dl .cf-eye, .cf-passport .cf-eye {
+  background: rgba(28, 25, 23, 0.06); color: #1c1917;
+}
+.cf-uid-addr {
+  margin-top: 8px; font-size: 0.72rem; line-height: 1.35; font-weight: 650; color: #44403c;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cf-slogan {
+  margin-top: 10px; text-align: center;
+  font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif;
+  font-weight: 700; font-size: 0.78rem; color: #c2410c;
+}
+
+.cf-pan { background: linear-gradient(180deg, #faf6ee, #efe8d8); }
+.cf-pan-head {
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(180deg, #0c3f86, #0a326c);
+  color: #fff; padding: 7px 12px 6px;
+}
+.cf-pan-head .cf-hi { font-size: 0.84rem; color: #fff; }
+.cf-pan-head-txt div:nth-child(2) { font-size: 0.64rem; font-weight: 800; letter-spacing: 0.1em; }
+.cf-pan-sub { font-size: 0.56rem; letter-spacing: 0.14em; opacity: 0.85; font-weight: 700; }
+.cf-pan-holo {
+  height: 10px; margin: 0 12px;
+  background: linear-gradient(90deg, #c4b5fd, #fde68a, #86efac, #7dd3fc, #c4b5fd);
+  opacity: 0.65; border-radius: 2px;
+}
+.cf-pan-body { display: flex; gap: 10px; align-items: flex-start; }
+.cf-pan-main { flex: 1; min-width: 0; }
+.cf-pan-body .cf-k { color: #78716c; opacity: 1; margin-top: 0; font-size: 0.56rem; }
+.cf-pan-num {
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 800; font-size: 1.2rem; letter-spacing: 0.14em; color: #0c3f86;
+}
+.cf-pan-meta { display: flex; gap: 16px; margin-top: 8px; }
+.cf-pan-meta span { display: block; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #78716c; }
+.cf-pan-meta b { display: block; margin-top: 2px; font-size: 0.84rem; }
+.cf-pan-main .cf-id-frame-signature { margin-top: 8px; width: 100%; max-width: 140px; }
+
+.cf-voter { background: linear-gradient(180deg, #fffdfd, #fff4f4); }
+.cf-voter-head {
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(180deg, #9f1239, #881337); color: #fff; padding: 7px 12px;
+}
+.cf-voter-head-txt div:first-child { font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", sans-serif; font-weight: 700; font-size: 0.84rem; }
+.cf-voter-head-txt div:last-child { font-size: 0.58rem; font-weight: 800; letter-spacing: 0.1em; }
+.cf-voter-kind { font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #9f1239; margin-bottom: 8px; }
+.cf-voter-mid { margin-bottom: 4px; }
+.cf-voter-epic {
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 800; letter-spacing: 0.14em; font-size: 1.05rem;
+}
+.cf-voter-body .cf-k { color: #78716c; opacity: 1; }
+.cf-voter .cf-uid-addr { margin-top: 8px; }
+
+.cf-dl { background: linear-gradient(180deg, #f8faf5, #eaf2e4); }
+.cf-dl-head {
+  display: flex; align-items: center; gap: 10px;
+  background: linear-gradient(180deg, #166534, #14532d); color: #fff; padding: 7px 12px;
+}
+.cf-dl-head-txt .cf-hi { font-size: 0.82rem; color: #fff; }
+.cf-dl-head-txt div:nth-child(2) { font-size: 0.58rem; font-weight: 800; letter-spacing: 0.1em; }
+.cf-dl-kind { font-size: 0.56rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 2px; opacity: 0.95; }
+.cf-dl-body { display: flex; flex-direction: column; gap: 5px; min-height: 0; flex: 1; }
+.cf-pan-body .cf-pan-meta.cf-facts { display: flex; gap: 16px; margin-top: 8px; }
+.cf-custom .cf-facts { display: flex; flex-direction: column; gap: 6px; }
+.cf-passport-body { flex-direction: column; flex: 1; min-height: 0; }
+.cf-dl-name { line-height: 1.2; }
+.cf-dl-meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin-top: 4px;
+}
+.cf-dl-meta-item { min-width: 0; }
+.cf-dl-rel { font-size: 0.72rem; line-height: 1.25; margin-top: 2px; }
+.cf-dl-rel-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-dl-lic-row { margin-top: 2px; }
+.cf-dl-lic { min-width: 0; flex: 1; }
+.cf-dl-lic .cf-gov-lbl { margin-bottom: 0; }
+.cf-dl-num {
+  display: block;
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 800; letter-spacing: 0.1em; font-size: 0.92rem;
+}
+.cf-dl-lic .cf-dl-num { display: inline; font-size: 0.92rem; }
+.cf-dl-addr { margin-top: 0; min-height: 0; }
+.cf-dl-addr-txt { -webkit-line-clamp: 3; }
+
+.cf-passport { background: #3d1515; padding: 0; }
+.cf-passport-page {
+  min-height: 100%; display: flex; flex-direction: column;
+  background:
+    radial-gradient(90% 70% at 0% 0%, rgba(245, 230, 200, 0.08), transparent 50%),
+  linear-gradient(165deg, #5c1818 0%, #3d1212 48%, #2a0d0d 100%);
+  color: #f5e6c8;
+}
+.cf-passport-head {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px;
+  border-bottom: 1px solid rgba(245, 230, 200, 0.22);
+}
+.cf-passport-head .cf-hi { font-size: 0.82rem; color: #f5e6c8; }
+.cf-passport-head-txt div:nth-child(2) { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.12em; }
+.cf-passport-sub { font-size: 0.56rem; font-weight: 750; letter-spacing: 0.08em; margin-top: 3px; opacity: 0.9; }
+.cf-passport-body { display: flex; gap: 10px; padding: 8px 12px; flex: 1; }
+.cf-passport-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cf-passport-row { display: flex; gap: 8px; align-items: baseline; font-size: 0.72rem; }
+.cf-passport-row span { flex: 0 0 38%; font-size: 0.54rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.82; }
+.cf-passport-row b { font-weight: 750; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.cf-passport-pno .cf-num-row { flex: 1; align-items: center; }
+.cf-passport-num {
+  font-family: var(--font-jakarta), "Segoe UI", sans-serif;
+  font-weight: 800; letter-spacing: 0.14em; font-size: 1rem; color: #fde68a;
+}
+.cf-passport .cf-id-frame { border-color: rgba(245, 230, 200, 0.45); background: rgba(0, 0, 0, 0.18); }
+.cf-passport .cf-id-frame span { color: rgba(245, 230, 200, 0.65); }
+.cf-passport .cf-eye { background: rgba(245, 230, 200, 0.12); color: #f5e6c8; }
+.cf-mrz {
+  margin-top: auto; display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 10px;
+  border-top: 1px solid rgba(245, 230, 200, 0.18);
+}
+.cf-mrz i {
+  display: block; height: 5px; border-radius: 1px;
+  background: repeating-linear-gradient(90deg, #f5e6c8 0 8px, #2a0d0d 8px 10px);
+  opacity: 0.85;
+}
+
+.cf-custom {
+  background:
+    radial-gradient(80% 80% at 100% 0%, rgba(196, 181, 253, 0.35), transparent 55%),
+    linear-gradient(155deg, #3a3a44, #16161c);
+  color: #fff; padding: 16px 16px 14px; min-height: 148px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.cf-custom-rows { display: flex; flex-direction: column; gap: 6px; }
+.cf-custom-line { display: flex; justify-content: space-between; gap: 12px; font-size: 0.8rem; }
+.cf-custom-line span { opacity: 0.65; font-weight: 700; }
+.cf-custom-line b { font-weight: 750; text-align: right; overflow-wrap: anywhere; }
+.cards-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cards-type {
+  text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--border-color);
+  background: var(--bg-tertiary); color: var(--text-primary); font: inherit; cursor: pointer;
+}
+.cards-type b { display: block; margin-bottom: 2px; }
+.cards-type span { display: block; font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; }
+.cards-type:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.cards-scan { margin-bottom: 14px; }
+.cards-scan-row { display: flex; gap: 8px; }
+.cards-cam video {
+  display: block; width: 100%; max-height: 280px; object-fit: cover;
+  margin-bottom: 8px; border-radius: 14px; background: #000;
+}
+.cards-scan-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; min-width: 0;
+  padding: 12px 10px; border-radius: 14px; border: 1px dashed var(--border-color);
+  background: var(--bg-tertiary); color: var(--text-primary); font: inherit; font-weight: 800; cursor: pointer;
+}
+.cards-scan-btn:disabled { opacity: 0.6; cursor: default; }
+.cards-scan-btn:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.cards-scan-view {
+  display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid var(--border-color); background: var(--bg-tertiary);
+  color: var(--text-primary); font: inherit; font-weight: 800; cursor: pointer;
+}
+.cards-scan-view:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.cards-photo-view {
+  position: fixed; inset: 0; z-index: 5950;
+  display: flex; align-items: center; justify-content: center;
+  padding: 56px 16px 24px; background: rgba(5, 7, 12, 0.88); overflow: auto;
+}
+.cards-photo-stack { display: flex; flex-direction: column; gap: 12px; width: min(720px, 100%); }
+.cards-photo-stack img {
+  display: block; width: 100%; max-height: 70svh; object-fit: contain;
+  border-radius: 14px; background: #111;
+}
+.cards-photo-close { position: absolute; top: 16px; right: 16px; }
+.cards-scan-note { margin: 8px 0 0; font-size: 0.75rem; font-weight: 650; color: var(--text-secondary); }
+.cards-field { margin-bottom: 12px; }
+.cards-field label, .cards-label { display: block; font-size: 0.75rem; font-weight: 800; color: var(--text-secondary); margin-bottom: 6px; }
+.cards-view { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.cards-view-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; width: 100%; }
+.cards-view .cf-stage { width: 100%; max-width: 420px; margin-bottom: 0; }
+.cards-view .cf { width: 100%; }
+.cards-view .cf-pay { width: 100%; min-height: 180px; }
+@media (min-width: 900px) {
+  .cards-view {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    column-gap: 20px;
+    align-items: start;
+  }
+  .cards-view .cf-stage { max-width: none; }
+  .cards-view-main { width: auto; }
+}
+.cards-value {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 8px 8px 8px 12px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-tertiary);
+}
+.cards-value-hit {
+  flex: 1; min-width: 0; background: none; border: none; color: var(--text-primary); text-align: left;
+  font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  cursor: pointer; padding: 6px 0; overflow-wrap: anywhere;
+}
+.cards-share-note { font-size: 0.8rem; color: var(--text-secondary); font-weight: 650; margin: 0 0 12px; }
+.cards-custom-row { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color); }
+.cards-custom-top { display: flex; gap: 8px; align-items: center; }
+.cards-custom-top .field { flex: 1; }
+.cards-secret { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+.cards-add-field {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px;
+  padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--border-color);
+  background: transparent; color: var(--text-primary); font: inherit; font-weight: 800; cursor: pointer;
+}
+.cards-add-field:disabled { opacity: 0.45; cursor: default; }
+.cards-actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cards-actions .btn-primary { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 14px; font-weight: 800; }
+
+    </style></head><body><div class="grid"><section class="slot"><article class="cf cf-pay" data-face="payment" data-bank="hdfc" data-network="visa" style="--cf-from:#6b1630;--cf-via:#3a0d18;--cf-to:#14060a;--cf-glow:rgba(244, 63, 94, 0.55)"><div class="cf-pay-top"><div class="cf-pay-bank"><div class="cf-bank">HDFC Bank</div><div class="cf-detail">Debit · HDFC Millennia</div></div><span class="cf-brand-net cf-net-visa">VISA</span></div><div class="cf-chip-row"><svg class="cf-chip" viewBox="0 0 46 34" aria-hidden="true"><rect x="1" y="1" width="44" height="32" rx="6" fill="#f0d48a" stroke="#a6853f" stroke-width="1.2"></rect><rect x="17" y="1" width="12" height="32" fill="none" stroke="#a6853f" stroke-width="1"></rect><path d="M1 11.5h17M28 11.5h17M1 22.5h17M28 22.5h17" stroke="#a6853f" stroke-width="1"></path></svg><svg class="cf-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M12 5.2a9.2 9.2 0 0 1 0 13.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M15.4 3a12.2 12.2 0 0 1 0 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></div><div class="cf-num-row"><div class="cf-num">••••   ••••   ••••   1111</div><div class="cf-cvv-block"><div class="cf-k">CVV</div><div class="cf-num cf-cvv">•••</div></div></div><div class="cf-pay-bot"><div><div class="cf-k">Card holder</div><div class="cf-holder">A. SHAH</div></div><div><div class="cf-k">Valid thru</div><div class="cf-exp">08/28</div></div></div></article></section>
+<section class="slot"><article class="cf cf-pay" data-face="payment" data-bank="icici" data-network="mastercard" style="--cf-from:#ea580c;--cf-via:#9a3412;--cf-to:#1c0c08;--cf-glow:rgba(253, 186, 116, 0.55)"><div class="cf-pay-top"><div class="cf-pay-bank"><div class="cf-bank">ICICI Bank</div></div><span class="cf-mc" aria-label="Mastercard"><i></i><i></i></span></div><div class="cf-chip-row"><svg class="cf-chip" viewBox="0 0 46 34" aria-hidden="true"><rect x="1" y="1" width="44" height="32" rx="6" fill="#f0d48a" stroke="#a6853f" stroke-width="1.2"></rect><rect x="17" y="1" width="12" height="32" fill="none" stroke="#a6853f" stroke-width="1"></rect><path d="M1 11.5h17M28 11.5h17M1 22.5h17M28 22.5h17" stroke="#a6853f" stroke-width="1"></path></svg><svg class="cf-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M12 5.2a9.2 9.2 0 0 1 0 13.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M15.4 3a12.2 12.2 0 0 1 0 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></div><div class="cf-num-row"><div class="cf-num">5425   2334   3010   9903</div><div class="cf-cvv-block"><div class="cf-k">CVV</div><div class="cf-num cf-cvv is-empty">•••</div></div></div><div class="cf-pay-bot"><div><div class="cf-k">Card holder</div><div class="cf-holder">ABHISHEK KUMAR</div></div><div><div class="cf-k">Valid thru</div><div class="cf-exp">12/29</div></div></div></article></section>
+<section class="slot"><article class="cf cf-pay" data-face="payment" data-bank="sbi" data-network="rupay" style="--cf-from:#1a56b0;--cf-via:#0d3270;--cf-to:#071428;--cf-glow:rgba(147, 197, 253, 0.5)"><div class="cf-pay-top"><div class="cf-pay-bank"><div class="cf-bank">State Bank of India</div></div><span class="cf-brand-net cf-net-rupay">RuPay</span></div><div class="cf-chip-row"><svg class="cf-chip" viewBox="0 0 46 34" aria-hidden="true"><rect x="1" y="1" width="44" height="32" rx="6" fill="#f0d48a" stroke="#a6853f" stroke-width="1.2"></rect><rect x="17" y="1" width="12" height="32" fill="none" stroke="#a6853f" stroke-width="1"></rect><path d="M1 11.5h17M28 11.5h17M1 22.5h17M28 22.5h17" stroke="#a6853f" stroke-width="1"></path></svg><svg class="cf-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M12 5.2a9.2 9.2 0 0 1 0 13.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path><path d="M15.4 3a12.2 12.2 0 0 1 0 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></div><div class="cf-num-row"><div class="cf-num">••••   ••••   ••••   7891</div><div class="cf-cvv-block"><div class="cf-k">CVV</div><div class="cf-num cf-cvv is-empty">•••</div></div></div><div class="cf-pay-bot"><div><div class="cf-k">Card holder</div><div class="cf-holder">R. KUMAR</div></div><div><div class="cf-k">Valid thru</div><div class="cf-exp">04/27</div></div></div></article></section>
+<section class="slot"><article class="cf cf-uid" data-face="aadhaar"><div class="cf-tri" aria-hidden="true"><i></i><i></i><i></i></div><div class="cf-uid-body"><header class="cf-uid-head"><svg class="cf-ashoka" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#0a3d91" stroke-width="1.4"></circle><circle cx="20" cy="20" r="3.2" fill="#0a3d91"></circle><line x1="20" y1="15.8" x2="20" y2="4" stroke="#0a3d91" stroke-width="0.65"></line><line x1="21.087039989430586" y1="15.943111529585913" x2="24.141104721640332" y2="4.545186779374907" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.1" y1="16.362693304105356" x2="28" y2="6.143593539448981" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.9698484809835" y1="17.0301515190165" x2="31.31370849898476" y2="8.68629150101524" stroke="#0a3d91" stroke-width="0.65"></line><line x1="23.637306695894644" y1="17.9" x2="33.856406460551014" y2="12" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.056888470414087" y1="18.912960010569414" x2="35.45481322062509" y2="15.858895278359668" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.2" y1="20" x2="36" y2="20" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.056888470414087" y1="21.087039989430586" x2="35.45481322062509" y2="24.141104721640335" stroke="#0a3d91" stroke-width="0.65"></line><line x1="23.637306695894644" y1="22.099999999999998" x2="33.85640646055102" y2="27.999999999999996" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.9698484809835" y1="22.9698484809835" x2="31.31370849898476" y2="31.31370849898476" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.1" y1="23.637306695894644" x2="28" y2="33.85640646055102" stroke="#0a3d91" stroke-width="0.65"></line><line x1="21.087039989430586" y1="24.056888470414087" x2="24.141104721640335" y2="35.45481322062509" stroke="#0a3d91" stroke-width="0.65"></line><line x1="20" y1="24.2" x2="20" y2="36" stroke="#0a3d91" stroke-width="0.65"></line><line x1="18.912960010569414" y1="24.056888470414087" x2="15.858895278359673" y2="35.4548132206251" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.9" y1="23.637306695894644" x2="11.999999999999996" y2="33.856406460551014" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.0301515190165" y1="22.9698484809835" x2="8.68629150101524" y2="31.31370849898476" stroke="#0a3d91" stroke-width="0.65"></line><line x1="16.36269330410536" y1="22.1" x2="6.143593539448984" y2="28.000000000000007" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.943111529585913" y1="21.087039989430586" x2="4.545186779374907" y2="24.14110472164033" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.8" y1="20" x2="4" y2="20.000000000000004" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.943111529585913" y1="18.912960010569414" x2="4.545186779374905" y2="15.858895278359675" stroke="#0a3d91" stroke-width="0.65"></line><line x1="16.362693304105356" y1="17.9" x2="6.1435935394489825" y2="11.999999999999998" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.0301515190165" y1="17.0301515190165" x2="8.686291501015237" y2="8.68629150101524" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.9" y1="16.36269330410536" x2="11.999999999999993" y2="6.143593539448984" stroke="#0a3d91" stroke-width="0.65"></line><line x1="18.912960010569414" y1="15.943111529585913" x2="15.85889527835967" y2="4.545186779374907" stroke="#0a3d91" stroke-width="0.65"></line><path d="M11 27c2-4 5-6 9-6s7 2 9 6" fill="none" stroke="#0a3d91" stroke-width="1.1" stroke-linecap="round"></path><path d="M13 26l2-3 2 2 2-3 2 3 2-2 2 3" fill="none" stroke="#0a3d91" stroke-width="0.9" stroke-linejoin="round"></path></svg><div class="cf-uid-gov"><div class="cf-hi">भारत सरकार</div><div class="cf-en">Government of India</div></div><div class="cf-uidai-mark" aria-hidden="true"><svg viewBox="0 0 48 48" class="cf-uidai-sun"><circle cx="24" cy="24" r="10" fill="#ea580c"></circle><line x1="36" y1="24" x2="46" y2="24" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="34.392304845413264" y1="30" x2="43.05255888325765" y2="35" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="30" y1="34.392304845413264" x2="35" y2="43.052558883257646" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="24" y1="36" x2="24" y2="46" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="18.000000000000004" y1="34.392304845413264" x2="13.000000000000005" y2="43.05255888325765" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="13.607695154586736" y1="30" x2="4.947441116742347" y2="35" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="12" y1="24" x2="2" y2="24.000000000000004" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="13.607695154586736" y1="18" x2="4.94744111674235" y2="12.999999999999998" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="17.999999999999993" y1="13.607695154586738" x2="12.99999999999999" y2="4.947441116742354" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="23.999999999999996" y1="12" x2="23.999999999999996" y2="2" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="30" y1="13.607695154586736" x2="35" y2="4.94744111674235" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="34.392304845413264" y1="17.999999999999993" x2="43.052558883257646" y2="12.99999999999999" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line></svg><span class="cf-uidai-word"><b>आधार</b><small>Aadhaar</small></span></div></header><div class="cf-primary"><div class="cf-gov-field"><span class="cf-gov-lbl">नाम / Name</span><div class="cf-uid-name">Abhishek Kumar</div></div><div class="cf-gov-field cf-uid-no-block"><span class="cf-gov-lbl">आधार क्र. / Aadhaar No.</span><div class="cf-num-row cf-uid-num-row"><div class="cf-uid-num">••••   ••••   9012</div></div></div></div><div class="cf-facts"><div class="cf-uid-line"><span>DOB / जन्म तिथि</span>01/01/1994</div><div class="cf-uid-line"><span>Gender / लिंग</span>MALE</div><div class="cf-gov-field cf-fact-full"><span class="cf-gov-lbl">पता / Address</span><div class="cf-uid-addr">12, MG Road, Bengaluru</div></div></div><div class="cf-slogan">मेरा आधार, मेरी पहचान</div></div></article></section>
+<section class="slot"><article class="cf cf-uid" data-face="aadhaar"><div class="cf-tri" aria-hidden="true"><i></i><i></i><i></i></div><div class="cf-uid-body"><header class="cf-uid-head"><svg class="cf-ashoka" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#0a3d91" stroke-width="1.4"></circle><circle cx="20" cy="20" r="3.2" fill="#0a3d91"></circle><line x1="20" y1="15.8" x2="20" y2="4" stroke="#0a3d91" stroke-width="0.65"></line><line x1="21.087039989430586" y1="15.943111529585913" x2="24.141104721640332" y2="4.545186779374907" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.1" y1="16.362693304105356" x2="28" y2="6.143593539448981" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.9698484809835" y1="17.0301515190165" x2="31.31370849898476" y2="8.68629150101524" stroke="#0a3d91" stroke-width="0.65"></line><line x1="23.637306695894644" y1="17.9" x2="33.856406460551014" y2="12" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.056888470414087" y1="18.912960010569414" x2="35.45481322062509" y2="15.858895278359668" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.2" y1="20" x2="36" y2="20" stroke="#0a3d91" stroke-width="0.65"></line><line x1="24.056888470414087" y1="21.087039989430586" x2="35.45481322062509" y2="24.141104721640335" stroke="#0a3d91" stroke-width="0.65"></line><line x1="23.637306695894644" y1="22.099999999999998" x2="33.85640646055102" y2="27.999999999999996" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.9698484809835" y1="22.9698484809835" x2="31.31370849898476" y2="31.31370849898476" stroke="#0a3d91" stroke-width="0.65"></line><line x1="22.1" y1="23.637306695894644" x2="28" y2="33.85640646055102" stroke="#0a3d91" stroke-width="0.65"></line><line x1="21.087039989430586" y1="24.056888470414087" x2="24.141104721640335" y2="35.45481322062509" stroke="#0a3d91" stroke-width="0.65"></line><line x1="20" y1="24.2" x2="20" y2="36" stroke="#0a3d91" stroke-width="0.65"></line><line x1="18.912960010569414" y1="24.056888470414087" x2="15.858895278359673" y2="35.4548132206251" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.9" y1="23.637306695894644" x2="11.999999999999996" y2="33.856406460551014" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.0301515190165" y1="22.9698484809835" x2="8.68629150101524" y2="31.31370849898476" stroke="#0a3d91" stroke-width="0.65"></line><line x1="16.36269330410536" y1="22.1" x2="6.143593539448984" y2="28.000000000000007" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.943111529585913" y1="21.087039989430586" x2="4.545186779374907" y2="24.14110472164033" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.8" y1="20" x2="4" y2="20.000000000000004" stroke="#0a3d91" stroke-width="0.65"></line><line x1="15.943111529585913" y1="18.912960010569414" x2="4.545186779374905" y2="15.858895278359675" stroke="#0a3d91" stroke-width="0.65"></line><line x1="16.362693304105356" y1="17.9" x2="6.1435935394489825" y2="11.999999999999998" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.0301515190165" y1="17.0301515190165" x2="8.686291501015237" y2="8.68629150101524" stroke="#0a3d91" stroke-width="0.65"></line><line x1="17.9" y1="16.36269330410536" x2="11.999999999999993" y2="6.143593539448984" stroke="#0a3d91" stroke-width="0.65"></line><line x1="18.912960010569414" y1="15.943111529585913" x2="15.85889527835967" y2="4.545186779374907" stroke="#0a3d91" stroke-width="0.65"></line><path d="M11 27c2-4 5-6 9-6s7 2 9 6" fill="none" stroke="#0a3d91" stroke-width="1.1" stroke-linecap="round"></path><path d="M13 26l2-3 2 2 2-3 2 3 2-2 2 3" fill="none" stroke="#0a3d91" stroke-width="0.9" stroke-linejoin="round"></path></svg><div class="cf-uid-gov"><div class="cf-hi">भारत सरकार</div><div class="cf-en">Government of India</div></div><div class="cf-uidai-mark" aria-hidden="true"><svg viewBox="0 0 48 48" class="cf-uidai-sun"><circle cx="24" cy="24" r="10" fill="#ea580c"></circle><line x1="36" y1="24" x2="46" y2="24" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="34.392304845413264" y1="30" x2="43.05255888325765" y2="35" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="30" y1="34.392304845413264" x2="35" y2="43.052558883257646" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="24" y1="36" x2="24" y2="46" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="18.000000000000004" y1="34.392304845413264" x2="13.000000000000005" y2="43.05255888325765" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="13.607695154586736" y1="30" x2="4.947441116742347" y2="35" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="12" y1="24" x2="2" y2="24.000000000000004" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="13.607695154586736" y1="18" x2="4.94744111674235" y2="12.999999999999998" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="17.999999999999993" y1="13.607695154586738" x2="12.99999999999999" y2="4.947441116742354" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="23.999999999999996" y1="12" x2="23.999999999999996" y2="2" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="30" y1="13.607695154586736" x2="35" y2="4.94744111674235" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line><line x1="34.392304845413264" y1="17.999999999999993" x2="43.052558883257646" y2="12.99999999999999" stroke="#ea580c" stroke-width="2.2" stroke-linecap="round"></line></svg><span class="cf-uidai-word"><b>आधार</b><small>Aadhaar</small></span></div></header><div class="cf-primary"><div class="cf-gov-field"><span class="cf-gov-lbl">नाम / Name</span><div class="cf-uid-name">Abhishek Kumar</div></div><div class="cf-gov-field cf-uid-no-block"><span class="cf-gov-lbl">आधार क्र. / Aadhaar No.</span><div class="cf-num-row cf-uid-num-row"><div class="cf-uid-num">1234   5678   9012</div></div></div></div><div class="cf-facts"><div class="cf-uid-line"><span>DOB / जन्म तिथि</span>01/01/1994</div><div class="cf-uid-line"><span>Gender / लिंग</span>MALE</div><div class="cf-gov-field cf-fact-full"><span class="cf-gov-lbl">पता / Address</span><div class="cf-uid-addr">12, MG Road, Bengaluru</div></div></div><div class="cf-slogan">मेरा आधार, मेरी पहचान</div></div></article></section>
+<section class="slot"><article class="cf cf-pan" data-face="pan"><div class="cf-tri" aria-hidden="true"><i></i><i></i><i></i></div><header class="cf-pan-head"><svg class="cf-ashoka" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#f5e6c8" stroke-width="1.4"></circle><circle cx="20" cy="20" r="3.2" fill="#f5e6c8"></circle><line x1="20" y1="15.8" x2="20" y2="4" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="21.087039989430586" y1="15.943111529585913" x2="24.141104721640332" y2="4.545186779374907" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="22.1" y1="16.362693304105356" x2="28" y2="6.143593539448981" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="22.9698484809835" y1="17.0301515190165" x2="31.31370849898476" y2="8.68629150101524" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="23.637306695894644" y1="17.9" x2="33.856406460551014" y2="12" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="24.056888470414087" y1="18.912960010569414" x2="35.45481322062509" y2="15.858895278359668" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="24.2" y1="20" x2="36" y2="20" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="24.056888470414087" y1="21.087039989430586" x2="35.45481322062509" y2="24.141104721640335" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="23.637306695894644" y1="22.099999999999998" x2="33.85640646055102" y2="27.999999999999996" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="22.9698484809835" y1="22.9698484809835" x2="31.31370849898476" y2="31.31370849898476" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="22.1" y1="23.637306695894644" x2="28" y2="33.85640646055102" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="21.087039989430586" y1="24.056888470414087" x2="24.141104721640335" y2="35.45481322062509" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="20" y1="24.2" x2="20" y2="36" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="18.912960010569414" y1="24.056888470414087" x2="15.858895278359673" y2="35.4548132206251" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="17.9" y1="23.637306695894644" x2="11.999999999999996" y2="33.856406460551014" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="17.0301515190165" y1="22.9698484809835" x2="8.68629150101524" y2="31.31370849898476" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="16.36269330410536" y1="22.1" x2="6.143593539448984" y2="28.000000000000007" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="15.943111529585913" y1="21.087039989430586" x2="4.545186779374907" y2="24.14110472164033" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="15.8" y1="20" x2="4" y2="20.000000000000004" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="15.943111529585913" y1="18.912960010569414" x2="4.545186779374905" y2="15.858895278359675" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="16.362693304105356" y1="17.9" x2="6.1435935394489825" y2="11.999999999999998" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="17.0301515190165" y1="17.0301515190165" x2="8.686291501015237" y2="8.68629150101524" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="17.9" y1="16.36269330410536" x2="11.999999999999993" y2="6.143593539448984" stroke="#f5e6c8" stroke-width="0.65"></line><line x1="18.912960010569414" y1="15.943111529585913" x2="15.85889527835967" y2="4.545186779374907" stroke="#f5e6c8" stroke-width="0.65"></line><path d="M11 27c2-4 5-6 9-6s7 2 9 6" fill="none" stroke="#f5e6c8" stroke-width="1.1" stroke-linecap="round"></path><path d="M13 26l2-3 2 2 2-3 2 3 2-2 2 3" fill="none" stroke="#f5e6c8" stroke-width="0.9" stroke-linejoin="round"></path></svg><div class="cf-pan-head-txt"><div class="cf-hi">आयकर विभाग</div><div>INCOME TAX DEPARTMENT</div><div class="cf-pan-sub">GOVT. OF INDIA</div></div></header><div class="cf-pan-holo" aria-hidden="true"></div><div class="cf-pan-body"><div class="cf-pan-main"><div class="cf-k">Permanent Account Number Card</div><div class="cf-primary"><div class="cf-num-row"><div class="cf-pan-num">ABCDE1234F</div></div></div><div class="cf-facts cf-pan-meta"><div><span>Name</span><b class="">Abhishek Kumar</b></div><div><span>DOB</span><b>01/01/1994</b></div></div></div></div></article></section></div></body></html>
