@@ -17,7 +17,7 @@ export interface ICard extends MongooseDocument {
 const CardSchema = new Schema<ICard>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   projectId: { type: Schema.Types.ObjectId, ref: 'Project' },
-  type: { type: String, required: true, enum: ['payment', 'aadhaar', 'pan', 'voter', 'custom'] },
+  type: { type: String, required: true, enum: ['payment', 'aadhaar', 'pan', 'voter', 'dl', 'passport', 'custom'] },
   nickname: { type: String, required: true },
   fields: {
     type: [{

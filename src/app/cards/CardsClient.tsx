@@ -681,10 +681,20 @@ export default function CardsClient() {
                           value={value}
                           placeholder={spec.placeholder}
                           autoComplete="off"
-                          inputMode={spec.key === 'expiry' || spec.key === 'number' || spec.key === 'cvv' || spec.key === 'pin' ? 'numeric' : undefined}
-                          maxLength={spec.key === 'expiry' ? 5 : undefined}
+                          inputMode={
+                            spec.key === 'expiry' && type === 'payment'
+                            || (type === 'payment' && (spec.key === 'number' || spec.key === 'cvv' || spec.key === 'pin'))
+                            || (type === 'aadhaar' && spec.key === 'number')
+                              ? 'numeric'
+                              : undefined
+                          }
+                          maxLength={spec.key === 'expiry' && type === 'payment' ? 5 : undefined}
                           required={spec.primary === true}
-                          onChange={e => write(spec.key === 'expiry' ? formatExpiryInput(e.target.value, value) : e.target.value)}
+                          onChange={e => write(
+                            spec.key === 'expiry' && type === 'payment'
+                              ? formatExpiryInput(e.target.value, value)
+                              : e.target.value,
+                          )}
                         />
                       </div>
                     );

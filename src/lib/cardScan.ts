@@ -170,6 +170,99 @@ function findEpic(text: string): string {
   return '';
 }
 
+function compactDlNumber(raw: string): string {
+  let built = '';
+  for (const part of raw.trim().split(/\s+/)) {
+    const chunk = part.replace(/-/g, '').toUpperCase();
+    if (!/^[A-Z0-9]+$/.test(chunk)) break;
+    if (/^[A-Z]{3,}$/.test(chunk) && built.length >= 8) break;
+    built += chunk;
+    if (built.length > 20) return '';
+  }
+  return built.length >= 8 && built.length <= 20 ? built : '';
+}
+
+function findDlNumber(text: string): string {
+  const flat = text.replace(/\n/g, ' ');
+  const labeled = flat.match(
+    /(?:d\.?\s*l\.?\s*(?:no\.?)?|driving\s*licen[cs]e|licen[cs]e(?:\s+no\.?)?)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\s-]{6,22})/i,
+  );
+  if (labeled) {
+    const stored = compactDlNumber(labeled[1]);
+    if (stored) return stored;
+  }
+  for (const line of linesOf(text)) {
+    const labeledLine = line.match(
+      /(?:d\.?\s*l\.?\s*(?:no\.?)?|driving\s*licen[cs]e|licen[cs]e(?:\s+no\.?)?)\s*[:\-]?\s*(.+)/i,
+    );
+    if (labeledLine) {
+      const stored = compactDlNumber(labeledLine[1]);
+      if (stored) return stored;
+    }
+    const compact = line.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/^[A-Z0-9]{8,20}$/.test(compact) && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(compact)) return compact;
+  }
+  return '';
+}
+
+function findPassportNumber(text: string): string {
+  const flat = text.replace(/\n/g, ' ');
+  const labeled = flat.match(/passport(?:\s+no\.?)?\s*[:\-]?\s*([A-Z][A-Z0-9]{5,8})/i);
+  if (labeled) {
+    const compact = labeled[1].replace(/\s+/g, '').toUpperCase();
+    if (/^[A-Z0-9]{6,9}$/.test(compact)) return compact;
+  }
+  for (const line of linesOf(text)) {
+    const compact = line.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const indian = compact.match(/[A-Z]\d{7}/);
+    if (indian) return indian[0];
+    if (/^[A-Z0-9]{6,9}$/.test(compact)) return compact;
+  }
+  return '';
+}
+
+function findValidTill(text: string): string {
+  const m = text.match(
+    /(?:valid\s*(?:till|upto|up\s*to|thru|through)|validity)\s*[:\-]?\s*(\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}|\d{4})/i,
+  );
+  return m ? m[1].trim() : '';
+}
+
+function findIssueDate(text: string): string {
+  const m = text.match(
+    /(?:date of issue|issue\s*date|issued on|d\.?\s*o\.?\s*i\.?)\s*[:\-]?\s*(\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}|\d{4})/i,
+  );
+  return m ? m[1].trim() : '';
+}
+
+function findBloodGroup(text: string): string {
+  const labeled = labeledValue(text, /^blood\s*group\b/i);
+  if (labeled) return clip(labeled.replace(/\s+/g, ''), 8).toUpperCase();
+  const m = text.match(/\bblood\s*group\s*[:\-]?\s*((?:AB|A|B|O)\s*[+-])/i);
+  if (m) return m[1].replace(/\s+/g, '').toUpperCase();
+  const loose = text.match(/\b(AB[+-]|A[+-]|B[+-]|O[+-])\b/);
+  return loose ? loose[1].toUpperCase() : '';
+}
+
+function findDlRelation(text: string): string {
+  const labeled = labeledValue(text, /^(?:son|daughter|wife)\s+of\b/i);
+  if (labeled) return clip(labeled, 120);
+  for (const line of linesOf(text)) {
+    const short = line.match(/^(s\/o|d\/o|w\/o)\s*[:\-]?\s*(.+)$/i);
+    if (short) return clip(`${short[1].toUpperCase()} ${short[2].trim()}`, 120);
+    const long = line.match(/^(son|daughter|wife)\s+of\s*[:\-]?\s*(.+)$/i);
+    if (long) return clip(line, 120);
+  }
+  return '';
+}
+
+function findPlaceOfIssue(text: string): string {
+  const labeled = labeledValue(text, /^place\s+of\s+issue\b/i);
+  if (labeled) return clip(labeled, 120);
+  const m = text.match(/(?:issued?\s+at|issue\s+place)\s*[:\-]?\s*(.+)$/im);
+  return m ? clip(m[1], 120) : '';
+}
+
 function findAddress(text: string): string {
   const rows = text.split(/\r?\n/).map(l => l.trim());
   const idx = rows.findIndex(l => /^address\b/i.test(l));
@@ -183,7 +276,7 @@ function findAddress(text: string): string {
       if (parts.length) break;
       continue;
     }
-    if (/^(uidai|government|govt|help|www\.|https?:|vid\b|aadhaar|male|female|transgender|dob\b|date of birth|year of birth|epic\b)/i.test(line)) break;
+    if (/^(uidai|government|govt|help|www\.|https?:|vid\b|aadhaar|male|female|transgender|dob\b|date of birth|year of birth|epic\b|blood\s*group|valid|issue\s*date|date of issue|licen[cs]e|dl\b)/i.test(line)) break;
     if (/^\d{4}(?:\s+\d{4}){1,3}$/.test(line)) break;
     parts.push(line);
   }
@@ -211,7 +304,9 @@ function readCustom(text: string): CardField[] {
 
 function nicknameFor(type: CardType, values: Record<string, string>): string {
   if (type === 'payment') return clip(values.bank || values.holder || '', NICKNAME_MAX);
-  if (type === 'aadhaar' || type === 'pan' || type === 'voter') return clip(values.name || '', NICKNAME_MAX);
+  if (type === 'aadhaar' || type === 'pan' || type === 'voter' || type === 'dl' || type === 'passport') {
+    return clip(values.name || '', NICKNAME_MAX);
+  }
   return '';
 }
 
@@ -263,6 +358,21 @@ export function readCardText(type: CardType, raw: string): CardScan {
     put(values, 'name', clip(findHolder(text), 120));
     put(values, 'dob', findDob(text));
     put(values, 'address', findAddress(text));
+  } else if (type === 'dl') {
+    put(values, 'number', findDlNumber(text));
+    put(values, 'name', clip(findHolder(text), 120));
+    put(values, 'relation', findDlRelation(text));
+    put(values, 'dob', findDob(text));
+    put(values, 'bloodGroup', findBloodGroup(text));
+    put(values, 'issueDate', findIssueDate(text));
+    put(values, 'validTill', findValidTill(text));
+    put(values, 'address', findAddress(text));
+  } else if (type === 'passport') {
+    put(values, 'number', findPassportNumber(text));
+    put(values, 'name', clip(findHolder(text), 120));
+    put(values, 'dob', findDob(text));
+    put(values, 'expiry', labeledValue(text, /^date\s+of\s+expir\w*/i) || findValidTill(text));
+    put(values, 'placeOfIssue', findPlaceOfIssue(text));
   }
 
   return { values, nickname: nicknameFor(type, values), custom: [] };

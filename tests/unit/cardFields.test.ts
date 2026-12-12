@@ -59,6 +59,29 @@ describe('card fields', () => {
     expect(res.ok && res.fields[0].value).toBe('ABC1234567');
   });
 
+  test('driving licence number is tightened and masked in the list', () => {
+    const bad = normalizeCard('dl', 'Mine', [{ key: 'number', value: 'SHORT' }]);
+    expect(bad.ok).toBe(false);
+    const res = normalizeCard('dl', 'Mine', [{ key: 'number', value: 'ka-01 20190001234' }]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.fields.find(f => f.key === 'number')?.value).toBe('KA0120190001234');
+    expect(listHint('dl', res.fields)).toBe('•••• 1234');
+  });
+
+  test('passport number must be 6 to 9 letters or digits', () => {
+    expect(normalizeCard('passport', 'Mine', [{ key: 'number', value: 'a1234567' }]).ok).toBe(true);
+    expect(normalizeCard('passport', 'Mine', [{ key: 'number', value: 'AB' }]).ok).toBe(false);
+    const res = normalizeCard('passport', 'Travel', [
+      { key: 'number', value: 'z 9876543' },
+      { key: 'expiry', value: '14/03/2034' },
+    ]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.fields.find(f => f.key === 'number')?.value).toBe('Z9876543');
+    expect(listHint('passport', res.fields)).toBe('•••• 6543');
+  });
+
   test('a custom card needs a label and a value, and caps the rows', () => {
     expect(normalizeCard('custom', 'Gate', [{ label: 'Code', value: '42', secret: true }]).ok).toBe(true);
     expect(normalizeCard('custom', 'Gate', [{ label: 'Code', value: '' }]).ok).toBe(false);
@@ -82,6 +105,10 @@ describe('card fields', () => {
   test('a new card starts with every template field empty', () => {
     expect(blankFields('pan').map(f => f.key)).toEqual(['name', 'number', 'dob']);
     expect(blankFields('aadhaar').map(f => f.key)).toEqual(['name', 'number', 'dob', 'gender', 'address']);
+    expect(blankFields('dl').map(f => f.key)).toEqual([
+      'name', 'relation', 'number', 'dob', 'bloodGroup', 'issueDate', 'validTill', 'address',
+    ]);
+    expect(blankFields('passport').map(f => f.key)).toEqual(['name', 'number', 'dob', 'expiry', 'placeOfIssue']);
     expect(blankFields('custom')).toHaveLength(1);
   });
 

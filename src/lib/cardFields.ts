@@ -6,7 +6,7 @@
  * the eye is per field. Search and the project workspace never receive the value.
  */
 
-export const CARD_TYPES = ['payment', 'aadhaar', 'pan', 'voter', 'custom'] as const;
+export const CARD_TYPES = ['payment', 'aadhaar', 'pan', 'voter', 'dl', 'passport', 'custom'] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
 export const NICKNAME_MAX = 80;
@@ -69,6 +69,29 @@ export const CARD_TYPE_META: Record<CardType, { title: string; fields: CardTempl
       { key: 'epic', label: 'EPIC number', secret: true, primary: true, placeholder: 'As printed' },
       { key: 'dob', label: 'Date of birth', secret: false, optional: true, placeholder: 'As printed' },
       { key: 'address', label: 'Address', secret: false, optional: true, placeholder: 'As printed' },
+    ],
+  },
+  dl: {
+    title: 'Driving licence',
+    fields: [
+      { key: 'name', label: 'Name', secret: false, optional: true, placeholder: 'Name on the card' },
+      { key: 'relation', label: 'Son / daughter / wife of', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'number', label: 'Licence number', secret: true, primary: true, placeholder: 'As printed' },
+      { key: 'dob', label: 'Date of birth', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'bloodGroup', label: 'Blood group', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'issueDate', label: 'Issue date', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'validTill', label: 'Valid till', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'address', label: 'Address', secret: false, optional: true, placeholder: 'As printed' },
+    ],
+  },
+  passport: {
+    title: 'Passport',
+    fields: [
+      { key: 'name', label: 'Name', secret: false, optional: true, placeholder: 'Name on the card' },
+      { key: 'number', label: 'Passport number', secret: true, primary: true, placeholder: 'As printed' },
+      { key: 'dob', label: 'Date of birth', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'expiry', label: 'Date of expiry', secret: false, optional: true, placeholder: 'As printed' },
+      { key: 'placeOfIssue', label: 'Place of issue', secret: false, optional: true, placeholder: 'As printed' },
     ],
   },
   custom: { title: 'Custom', fields: [] },
@@ -135,6 +158,18 @@ function panOf(value: string): string | null {
   return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan) ? pan : null;
 }
 
+function dlNumberOf(value: string): string | null {
+  const compact = value.replace(/[\s-]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{8,20}$/.test(compact)) return null;
+  return compact;
+}
+
+function passportNumberOf(value: string): string | null {
+  const compact = value.replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{6,9}$/.test(compact)) return null;
+  return compact;
+}
+
 export function blankFields(type: CardType): CardField[] {
   if (type === 'custom') return [{ key: 'f1', label: '', value: '', secret: false }];
   return CARD_TYPE_META[type].fields.map(f => ({ key: f.key, label: f.label, value: '', secret: f.secret }));
@@ -179,15 +214,29 @@ export function normalizeCard(
       const checked = checkOptional(raw, panOf, spec.label);
       if (raw.trim() && !checked.value) return { ok: false, error: 'PAN should look like ABCDE1234F' };
       stored = checked.value;
+    } else if (spec.key === 'number' && type === 'dl') {
+      const checked = checkOptional(raw, dlNumberOf, spec.label);
+      if (raw.trim() && !checked.value) {
+        return { ok: false, error: 'Licence number should be 8 to 20 letters or digits' };
+      }
+      stored = checked.value;
+    } else if (spec.key === 'number' && type === 'passport') {
+      const checked = checkOptional(raw, passportNumberOf, spec.label);
+      if (raw.trim() && !checked.value) {
+        return { ok: false, error: 'Passport number should be 6 to 9 letters or digits' };
+      }
+      stored = checked.value;
     } else if (spec.key === 'kind') {
       const v = raw.trim().toLowerCase();
       if (!v) stored = '';
       else if (v === 'credit' || v === 'debit') stored = v;
       else return { ok: false, error: 'Choose credit or debit' };
-    } else if (spec.key === 'expiry') {
+    } else if (spec.key === 'expiry' && type === 'payment') {
       const checked = checkOptional(raw, expiryOf, spec.label);
       if (raw.trim() && !checked.value) return { ok: false, error: 'Expiry should look like MM/YY' };
       stored = checked.value;
+    } else if (spec.key === 'expiry' && type === 'passport') {
+      stored = clip(raw, 120);
     } else if (spec.key === 'cvv') {
       const checked = checkOptional(raw, v => digitsOnly(v, 3, 4), spec.label);
       if (raw.trim() && !checked.value) return { ok: false, error: 'CVV should be 3 or 4 digits' };
@@ -198,6 +247,8 @@ export function normalizeCard(
       stored = checked.value;
     } else if (spec.key === 'epic') {
       stored = clip(raw, 32).toUpperCase();
+    } else if (spec.key === 'bloodGroup') {
+      stored = clip(raw.replace(/\s+/g, ''), 8).toUpperCase();
     } else {
       stored = clip(raw, spec.key === 'address' ? VALUE_MAX : 120);
     }

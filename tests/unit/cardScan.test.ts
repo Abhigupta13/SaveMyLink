@@ -86,6 +86,56 @@ Date of Birth
     expect(scan.values.name).not.toContain('SURESH');
   });
 
+  test('a driving licence photo fills the usual fields', () => {
+    const scan = readCardText('dl', `
+Union of India Driving Licence
+DL No: KA01 20190001234
+Name
+RAHUL SHARMA
+S/o Ramesh Sharma
+Date of Birth
+15/08/1990
+Blood Group
+B+
+Date of Issue
+10/06/2019
+Valid Till
+15/08/2040
+Address
+12 MG Road
+Bengaluru
+`);
+    expect(scan.values.number).toBe('KA0120190001234');
+    expect(scan.values.name).toBe('RAHUL SHARMA');
+    expect(scan.values.relation).toBe('S/O Ramesh Sharma');
+    expect(scan.values.dob).toBe('15/08/1990');
+    expect(scan.values.bloodGroup).toBe('B+');
+    expect(scan.values.issueDate).toBe('10/06/2019');
+    expect(scan.values.validTill).toBe('15/08/2040');
+    expect(scan.values.address).toBe('12 MG Road, Bengaluru');
+    expect(scan.nickname).toBe('RAHUL SHARMA');
+  });
+
+  test('a passport photo reads the number and issue place', () => {
+    const scan = readCardText('passport', `
+REPUBLIC OF INDIA
+Passport No Z9876543
+Name
+RAHUL SHARMA
+Date of Birth
+15/08/1990
+Date of Expiry
+14/03/2034
+Place of Issue
+Bengaluru
+`);
+    expect(scan.values.number).toBe('Z9876543');
+    expect(scan.values.name).toBe('RAHUL SHARMA');
+    expect(scan.values.dob).toBe('15/08/1990');
+    expect(scan.values.expiry).toBe('14/03/2034');
+    expect(scan.values.placeOfIssue).toBe('Bengaluru');
+  });
+
   test('a voter card reads the EPIC', () => {
     const scan = readCardText('voter', `
 ELECTION COMMISSION OF INDIA

@@ -52,7 +52,7 @@ export const EXTRA_PAGES: { href: string; title: string; what: string }[] = [
  */
 export const HOW_IT_WORKS = `HOW THE APP WORKS (the user is asking about the app itself, so answer from this):
 - Sharing: a PROJECT (a "group") is the only thing that shares. Anything filed under a group — tasks, notes, meetings, documents — is visible to everyone in it. Links and cards are the exception: a link is always private, and a card stays on the person's own account. Personal items have no group. "Who can see my data" (/your-data) shows all of it.
-- Cards (/cards): credit and debit cards, Aadhaar, PAN, voter ID, or a custom card. Tap a field to copy it. You do not read those numbers back, and you cannot create a card. If asked for a card number, say it lives on the Cards screen and you cannot see it.
+- Cards (/cards): credit and debit cards, Aadhaar, PAN, voter ID, driving licence, passport, or a custom card. Tap a field to copy it. You do not read those numbers back, and you cannot create a card. If asked for a card number, say it lives on the Cards screen and you cannot see it.
 - Groups: whoever creates one is an owner and can add more owners. Members create and edit; a view-only person can read but change nothing. Only the creator can delete a group.
 - Tasks: give one a due time and the phone chases it — a day before, an hour before, at the deadline, then every morning until it is done. The person assigned ticks it off; an owner signs it off.
 - MOM: record a meeting, the app transcribes it, writes the summary, pulls out the action items and offers them as tasks to confirm. Hindi and Hinglish work.
