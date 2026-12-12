@@ -79,7 +79,7 @@ const PERMISSIONS: [string, string][] = [
   ['Notifications & alarms', 'So a task reminder arrives at the time you set, not whenever the phone wakes up.'],
   ['Start after restart', 'Re-arms your pending reminders when the phone reboots.'],
   ['Receive shared links', 'Lets other apps send a link or plain text here through the share sheet.'],
-  ['SMS (optional)', 'Only if you open Save from SMS in Profile. Reads classic text messages on this phone so you can pick which to save. Nothing is uploaded until you confirm. Chat (RCS) in Google Messages is not included.'],
+  ['SMS (optional)', 'Only if you open Save from SMS in Profile and tap Allow SMS access. Reads classic text messages on this phone so you can pick which to save. Nothing is uploaded until you confirm. Chat (RCS) in Google Messages is not included. On some phones you may need Allow restricted settings in app info first.'],
 ];
 
 const STEPS = [

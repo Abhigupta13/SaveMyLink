@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `5` / `1.4`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `6` / `1.5`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.

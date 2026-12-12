@@ -17,7 +17,7 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 - **Import** (`/import`). Paste or CSV of URLs.
 - **Android share sheet.** A share from another app opens `/links?add=1&url=…`, or stashes the URL until sign-in (`src/lib/shareIntent.ts`).
 - **Capture** (`/capture`). A URL redirects into add-link. Anything else opens a quick note.
-- **Save from SMS** (`/sms-inbox`, Android app only). After optional `READ_SMS` consent, lists classic SMS on the device (not RCS chat). Multi-select, then save each as a note, task, or expense. SMS text is not stored on the server until you confirm. Profile links here when running in the APK. Denied permission: share one message from Google Messages via the existing share sheet to `/capture`.
+- **Save from SMS** (`/sms-inbox`, Android app only). Tap **Allow SMS access** to grant `READ_SMS`; the app does not ask on its own before that. Lists classic SMS on the device (not RCS chat). Multi-select, then save each as a note, task, or expense. SMS text is not stored on the server until you confirm. Profile links here when running in the APK. If access is still off, **Open app settings** (on sideloaded installs, some phones require **Allow restricted settings** first). Denied: share one message from Google Messages via the share sheet to `/capture`. Local dev: `http://localhost:3000/sms-inbox?smsMock=1` shows a sample inbox in the browser.
 - **Search** (`/search`). One search across the person's own records and the groups they can see. Shared hits are labelled as shared.
 - **Digest** (`/digest`, and a short copy on Home). "Needs attention" and "saved this week". Both screens use `src/lib/digest.ts` and `DigestSections.tsx` so they cannot drift apart.
 

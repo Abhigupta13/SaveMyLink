@@ -42,13 +42,13 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 5,
-  versionName: '1.4',
+  versionCode: 6,
+  versionName: '1.5',
   notes: [
-    'Save from SMS — pick text messages and file them as notes, tasks, or expenses.',
+    'Save from SMS asks before reading messages, and opens settings when access is blocked.',
+    'Save from SMS reads classic text messages more reliably on OnePlus and similar phones.',
     'Sign in with Google without leaving the app.',
     'Downloads and shared links open properly instead of doing nothing.',
-    'Reminders ask for permission again if you said no the first time.',
   ],
 };
 

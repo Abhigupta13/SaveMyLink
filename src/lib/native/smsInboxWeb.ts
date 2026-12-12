@@ -7,6 +7,7 @@ const SmsInboxWeb: SmsInboxPlugin = {
   checkPermissions: async () => ({ sms: 'denied' }),
   requestPermissions: async () => ({ sms: 'denied' }),
   listInbox: unavailable,
+  openAppSettings: unavailable,
   startListening: unavailable,
   stopListening: async () => {},
   addListener: async () => ({ remove: async () => {} }) as PluginListenerHandle,

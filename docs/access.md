@@ -110,7 +110,7 @@ There is no feature-flag service. Per-user switches that exist: `jarvisConfirmSh
 ## Android SMS (Save from SMS)
 
 - **Who:** Signed-in user on the native APK only. The website cannot read SMS.
-- **When:** Only after the user opens `/sms-inbox` (linked from Profile in the app) and grants `READ_SMS` / `RECEIVE_SMS` at runtime.
+- **When:** Only after the user opens `/sms-inbox` (linked from Profile in the app), taps **Allow SMS access**, and grants `READ_SMS` / `RECEIVE_SMS` at runtime. `RECEIVE_SMS` is for refreshing the list when a new text arrives; listing uses `READ_SMS` only. Returning from Android app settings re-checks permission automatically.
 - **What leaves the phone:** Nothing until the user saves a chosen message as a note, task, or expense through the review sheet. Expense is not offered while that person has hidden Expenses. No full inbox sync to MongoDB.
 - **What is not read:** RCS / Google Messages chat threads that are not stored as classic SMS in the Telephony provider.
 - **Fallback:** Share plain text from another app to `/capture` (no SMS permission).

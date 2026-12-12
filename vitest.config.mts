@@ -22,6 +22,9 @@ const frontendUnit = [
   'tests/unit/noteHtml.test.ts',
   'tests/unit/punctuality.test.ts',
   'tests/unit/smsParse.test.ts',
+  'tests/unit/smsInboxFilter.test.ts',
+  'tests/unit/smsInboxPerm.test.ts',
+  'tests/unit/smsInboxMock.test.ts',
 ];
 
 const alias = { '@': path.resolve(root, 'src') };

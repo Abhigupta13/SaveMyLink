@@ -14,6 +14,7 @@ export interface SmsInboxPlugin {
   checkPermissions(): Promise<{ sms: SmsPermissionState }>;
   requestPermissions(): Promise<{ sms: SmsPermissionState }>;
   listInbox(options?: { limit?: number }): Promise<{ messages: SmsInboxRow[] }>;
+  openAppSettings(): Promise<void>;
   startListening(): Promise<void>;
   stopListening(): Promise<void>;
   addListener(

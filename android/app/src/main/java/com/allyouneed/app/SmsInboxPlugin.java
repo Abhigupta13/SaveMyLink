@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.provider.Telephony;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -31,7 +32,7 @@ public class SmsInboxPlugin extends Plugin {
 
     @PluginMethod
     public void listInbox(PluginCall call) {
-        if (!hasSmsPermission()) {
+        if (!hasReadSmsPermission()) {
             call.reject("SMS permission not granted");
             return;
         }
@@ -40,32 +41,16 @@ public class SmsInboxPlugin extends Plugin {
         if (limit < 1) limit = 1;
         if (limit > 500) limit = 500;
 
-        JSArray rows = new JSArray();
-        Uri uri = Uri.parse("content://sms/inbox");
-        String[] projection = new String[] { "_id", "address", "body", "date", "read" };
-        String sort = "date DESC";
-
-        try (Cursor cursor = getContext().getContentResolver().query(uri, projection, null, null, sort)) {
-            if (cursor == null) {
-                call.reject("Could not read SMS inbox");
-                return;
-            }
-            int n = 0;
-            while (cursor.moveToNext() && n < limit) {
-                JSObject row = new JSObject();
-                row.put("id", String.valueOf(cursor.getLong(cursor.getColumnIndexOrThrow("_id"))));
-                row.put("address", cursor.getString(cursor.getColumnIndexOrThrow("address")));
-                row.put("body", cursor.getString(cursor.getColumnIndexOrThrow("body")));
-                row.put("date", cursor.getLong(cursor.getColumnIndexOrThrow("date")));
-                row.put("read", cursor.getInt(cursor.getColumnIndexOrThrow("read")) == 1);
-                rows.put(row);
-                n++;
+        JSArray rows;
+        try {
+            rows = readInboxRows(Telephony.Sms.Inbox.CONTENT_URI, null, null, limit);
+            if (rows.length() == 0) {
+                String selection = "type = ?";
+                String[] args = new String[] { String.valueOf(Telephony.Sms.MESSAGE_TYPE_INBOX) };
+                rows = readInboxRows(Telephony.Sms.CONTENT_URI, selection, args, limit);
             }
         } catch (SecurityException e) {
             call.reject("SMS permission not granted");
-            return;
-        } catch (RuntimeException e) {
-            call.reject("Could not read SMS inbox");
             return;
         }
 
@@ -76,7 +61,7 @@ public class SmsInboxPlugin extends Plugin {
 
     @PluginMethod
     public void startListening(PluginCall call) {
-        if (!hasSmsPermission()) {
+        if (!hasReceiveSmsPermission()) {
             call.reject("SMS permission not granted");
             return;
         }
@@ -90,14 +75,66 @@ public class SmsInboxPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.fromParts("package", getContext().getPackageName(), null));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (RuntimeException e) {
+            call.reject("Could not open app settings");
+        }
+    }
+
     @Override
     protected void handleOnDestroy() {
         unregisterSmsReceiver();
         super.handleOnDestroy();
     }
 
-    private boolean hasSmsPermission() {
+    private JSArray readInboxRows(Uri uri, String selection, String[] selectionArgs, int limit)
+        throws SecurityException {
+        JSArray rows = new JSArray();
+        String[] projection = new String[] { "_id", "address", "body", "date", "read" };
+        String sort = "date DESC";
+
+        try (Cursor cursor =
+            getContext().getContentResolver().query(uri, projection, selection, selectionArgs, sort)) {
+            if (cursor == null) {
+                return rows;
+            }
+            int n = 0;
+            while (cursor.moveToNext() && n < limit) {
+                try {
+                    JSObject row = new JSObject();
+                    row.put("id", String.valueOf(cursor.getLong(cursor.getColumnIndexOrThrow("_id"))));
+                    String address = cursor.getString(cursor.getColumnIndexOrThrow("address"));
+                    String body = cursor.getString(cursor.getColumnIndexOrThrow("body"));
+                    row.put("address", address != null ? address : "");
+                    row.put("body", body != null ? body : "");
+                    row.put("date", cursor.getLong(cursor.getColumnIndexOrThrow("date")));
+                    row.put("read", cursor.getInt(cursor.getColumnIndexOrThrow("read")) == 1);
+                    rows.put(row);
+                    n++;
+                } catch (RuntimeException ignored) {
+                    // Skip one bad row instead of failing the whole inbox.
+                }
+            }
+        } catch (RuntimeException e) {
+            if (e instanceof SecurityException) throw (SecurityException) e;
+        }
+        return rows;
+    }
+
+    private boolean hasReadSmsPermission() {
         return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.READ_SMS)
+            == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasReceiveSmsPermission() {
+        return ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECEIVE_SMS)
             == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
@@ -114,7 +151,7 @@ public class SmsInboxPlugin extends Plugin {
             };
         IntentFilter filter = new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.registerReceiver(getContext(), smsReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+            ContextCompat.registerReceiver(getContext(), smsReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
         } else {
             getContext().registerReceiver(smsReceiver, filter);
         }
