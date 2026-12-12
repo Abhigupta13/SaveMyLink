@@ -29,15 +29,15 @@ export const NAV = [
   { href: '/expenses', Icon: Wallet, title: 'Expenses', desc: 'Track spending, investment & waste', hint: 'Log daily expenses, analyze weekly/monthly spending trends, and categorize investments vs wasted money.' },
   { href: '/projects', Icon: FolderOpen, title: 'Projects', desc: 'Work grouped into projects', hint: 'A group is the only thing that shares. Put people in it and their tasks, meetings and notes stay in one place — like a WhatsApp group that remembers.' },
   { href: '/mom', Icon: Mic, title: 'MOM', desc: 'Record meetings → summary → tasks', hint: 'Record the meeting and the app writes the minutes, pulls out who does what by when, and turns them into tasks that remind themselves. Nobody writes the minutes, nobody chases.' },
-  { href: '/d-locker', Icon: Library, title: 'Digi Locker', desc: 'Documents, PDFs & files', hint: 'Contracts, IDs, drawings — private to you, or filed under a group so the team has one copy. Jarvis can read inside a PDF here.' },
+  { href: '/d-locker', Icon: Library, title: 'Digi Locker', railTitle: 'DigiLocker', desc: 'Documents, PDFs & files', hint: 'Contracts, IDs, drawings — private to you, or filed under a group so the team has one copy. Jarvis can read inside a PDF here.' },
   { href: '/cards', Icon: CreditCard, title: 'Cards', desc: 'IDs and payment cards, ready to copy', hint: 'Credit or debit, Aadhaar, PAN, voter ID, driving licence, passport — tap a field and it is on the clipboard. A card stays on your account. It is never shared with a group.' },
   { href: '/contacts', Icon: Users, title: 'Contacts', desc: 'People you work with', hint: 'Everyone in your groups appears here on their own. Add the rest, and invite anyone who is not on the app yet.' },
-  { href: '/digest', Icon: Newspaper, title: 'Weekly digest', desc: 'Saved this week · due next week', hint: 'One page for Monday morning: what you saved, what is due, what is overdue.' },
+  { href: '/digest', Icon: Newspaper, title: 'Weekly digest', railTitle: 'Digest', desc: 'Saved this week · due next week', hint: 'One page for Monday morning: what you saved, what is due, what is overdue.' },
   { href: '/import', Icon: Upload, title: 'Import', desc: 'Bring in bookmarks & files', hint: 'Bring your browser bookmarks in once, so this is where everything already is.' },
 ] as const;
 
 export const hintFor = (href: (typeof NAV)[number]['href']) => NAV.find(n => n.href === href)!.hint;
 
 // Phone bottom bar: daily-use core features, everything else lives in the Home grid
-export const MOBILE_NAV = ['/links', '/notes', '/tasks', '/expenses', '/mom'];
+export const MOBILE_NAV = ['/cards', '/notes', '/tasks', '/expenses', '/mom'];
 

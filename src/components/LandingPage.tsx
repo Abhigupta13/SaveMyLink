@@ -208,7 +208,9 @@ function Loop() {
 /* The Home grid the signed-in app actually draws (HomeTiles: every NAV destination, plus Search
    which is a FAB everywhere else). Read from NAV so a new destination shows up here too. */
 const PH_TILES = [...NAV, { href: '/search', Icon: Search, title: 'Search' } as const];
-const PH_TABS = NAV.filter(n => MOBILE_NAV.includes(n.href));
+const PH_TABS = NAV
+  .filter(n => MOBILE_NAV.includes(n.href))
+  .sort((a, b) => MOBILE_NAV.indexOf(a.href) - MOBILE_NAV.indexOf(b.href));
 
 /* One line per tile the phone draws, plus Jarvis (a floating button in the app, not a tile).
    Typed against the grid, so a new NAV destination fails the build until it has a line — that is

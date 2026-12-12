@@ -7,7 +7,7 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 ## Home and onboarding
 
 - **Landing** (`/`, signed out). Pitch on the page: "Record everything. Chase nobody." Tabs walk Meetings, Tasks, Jarvis, Save anything, and Project groups. Loop shown: record, read the room, confirm, chase. Copy lives in `src/components/LandingPage.tsx`.
-- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`.
+- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`. On a phone, the bottom bar is Home, Cards, Notes, Tasks, Expenses, MOM, and Profile; everything else is a tile here.
 - **Spotlight tour** (`src/components/Tour.tsx`). MOM-first. Can be started from `/your-data`.
 - **Sample meeting.** Offered to a new account, never created unasked (`src/actions/intro.ts`).
 

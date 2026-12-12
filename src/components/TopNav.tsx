@@ -162,11 +162,14 @@ export default function TopNav() {
           <Home size={20} strokeWidth={2.2} /><span>Home</span>
         </Link>
         <nav className="rail-scroll">
-          {nav.map(({ title, href, Icon }) => (
+          {nav.map(({ title, href, Icon, ...item }) => {
+            const railTitle = 'railTitle' in item ? item.railTitle : undefined;
+            return (
             <Link key={href} href={href} prefetch className={`rail-item ${isActive(href) ? 'active' : ''}`} onClick={() => markNav(href)} title={title}>
-              <Icon size={20} strokeWidth={2.2} /><span>{title}</span>
+              <Icon size={20} strokeWidth={2.2} /><span>{railTitle ?? title}</span>
             </Link>
-          ))}
+            );
+          })}
         </nav>
         <div className="rail-bottom">
           {/* A rail item, not a bare icon button: it now reads as part of the nav it sits in
@@ -189,7 +192,10 @@ export default function TopNav() {
       {/* Phone: bottom tabs only — no top bar */}
       <nav className="bottom-nav">
         <Link href="/" prefetch className={`bottom-item ${isActive('/') ? 'active' : ''}`} onClick={() => markNav('/')}><Home size={21} strokeWidth={2.2} /><span>Home</span></Link>
-        {nav.filter(n => (MOBILE_NAV as readonly string[]).includes(n.href)).map(({ title, href, Icon }) => (
+        {nav
+          .filter(n => (MOBILE_NAV as readonly string[]).includes(n.href))
+          .sort((a, b) => (MOBILE_NAV as readonly string[]).indexOf(a.href) - (MOBILE_NAV as readonly string[]).indexOf(b.href))
+          .map(({ title, href, Icon }) => (
           <Link key={href} href={href} prefetch className={`bottom-item ${isActive(href) ? 'active' : ''}`} onClick={() => markNav(href)}><Icon size={21} strokeWidth={2.2} /><span>{title}</span></Link>
         ))}
         {/* Its five siblings pair an icon with a text label; this one is just an initial, so it

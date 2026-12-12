@@ -36,7 +36,11 @@ describe('hidden features', () => {
     expect(visible).not.toContain('/mom');
     expect(visible).toContain('/links');
     expect(visible).toContain('/projects');
-    expect(visible.filter(h => (MOBILE_NAV as readonly string[]).includes(h))).toEqual(['/links', '/notes', '/tasks']);
+    const mobile = (MOBILE_NAV as readonly string[]);
+    const phoneBar = visible
+      .filter(h => mobile.includes(h))
+      .sort((a, b) => mobile.indexOf(a) - mobile.indexOf(b));
+    expect(phoneBar).toEqual(['/cards', '/notes', '/tasks']);
   });
 
   test('nothing hidden leaves the full nav', () => {
