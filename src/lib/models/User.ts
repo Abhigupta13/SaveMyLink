@@ -73,7 +73,7 @@ export interface IUser extends Document {
   // Which reminder every new task is pre-filled with. Absent reads as the 85% schedule, so an
   // account that never opens the setting gets the same reminders as one that sets it deliberately.
   reminderDefault?: ReminderChoice;
-  // Screens this person turned off in Profile: 'expenses' | 'mom' | 'projects' | 'cards'.
+  // Screens this person turned off in Profile: 'expenses' | 'mom' | 'projects' | 'cards' | 'import'.
   // Absent or empty means all of them are showing. The records stay either way.
   hiddenFeatures?: string[];
 }

@@ -14,7 +14,7 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 ## Capture
 
 - **Links** (`/links`). Save a URL, auto-file by domain into a category, tags, favourites, private flag, Open Graph title and image, dead-link flag. Dead links are marked by `scripts/check-dead-links.js` (intended weekly cron).
-- **Import** (`/import`). Paste or CSV of URLs.
+- **Import** (`/import`). Paste or CSV of URLs. Profile can hide this screen. Your saved links stay, and turning it back on shows Import again.
 - **Android share sheet.** A share from another app opens `/links?add=1&url=…`, or stashes the URL until sign-in (`src/lib/shareIntent.ts`).
 - **Capture** (`/capture`). A URL redirects into add-link. Anything else opens a quick note.
 - **Save from SMS** (`/sms-inbox`, Android app only). Tap **Allow SMS access** to grant `READ_SMS`; the app does not ask on its own before that. Lists classic SMS on the device (not RCS chat). Multi-select, then save each as a note, task, or expense. SMS text is not stored on the server until you confirm. Profile links here when running in the APK. If access is still off, **Open app settings** (on sideloaded installs, some phones require **Allow restricted settings** first). Denied: share one message from Google Messages via the share sheet to `/capture`. Local dev: `http://localhost:3000/sms-inbox?smsMock=1` shows a sample inbox in the browser.
@@ -78,7 +78,7 @@ Floating assistant (`JarvisWidget`) on signed-in screens except auth and the sus
 
 ## Profile, privacy pages, admin
 
-- **Profile** (`/profile`). Theme, column layout, Private Safe PIN, Google Drive connect, Sarvam key, Jarvis confirm toggle, reminder default, share-the-app (points at `/download`), account switcher, feedback, delete account. **Features** turns Expenses, Meetings, Projects, and Cards off or back on. Off hides the screen and the ways to create new items. Nothing already saved is deleted. Cards stays on unless that person turns it off.
+- **Profile** (`/profile`). Theme, column layout, Private Safe PIN, Google Drive connect, Sarvam key, Jarvis confirm toggle, reminder default, share-the-app (points at `/download`), account switcher, feedback, delete account. **Features** turns Expenses, Meetings, Projects, Cards, and Import off or back on. Off hides the screen and the ways to create new items. Nothing already saved is deleted. Cards and Import stay on unless that person turns them off.
 - **Your data** (`/your-data`). Plain explanation plus counts of what you filed into each group. Counts only — no titles or bodies. Starts the tour.
 - **Terms** (`/terms`, public). Says the operator can read stored content, the PIN is not encryption, files sit in the user's Google Drive, which AI providers are used, and that a deleted account's name, email, and role are kept 90 days.
 - **Notifications** (`/notifications`). In-app feed for group activity and messages. Not a push channel.

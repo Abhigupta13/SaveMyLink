@@ -105,7 +105,7 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 | Ordinary upload | 4MB | `src/lib/storage.ts` |
 | Meeting audio action | 30MB body limit | `next.config.ts` |
 
-There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`). Those four hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all four are on.
+There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`). Those five hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all five are on.
 
 ## Android SMS (Save from SMS)
 
