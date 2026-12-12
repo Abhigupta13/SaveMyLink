@@ -5,7 +5,7 @@
 import { formatTime, formatDay, formatDate } from '@/lib/time';
 import { noteBodyPlainText } from '@/lib/noteHtml';
 import { isProjectOwner, isProjectViewer } from '@/lib/scope';
-import { assigneeEmailOf, assigneeEmailsOf } from '@/lib/taskAccess';
+import { assigneeEmailsOf } from '@/lib/taskAccess';
 
 export interface ProjectReportInput {
   project: {

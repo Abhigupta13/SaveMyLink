@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document, Model } from 'mongoose';
+import { Schema, Document, Model } from 'mongoose';
 import { defineModel } from './registry';
 import { REMINDER_VALUES, type ReminderChoice } from '../reminderRule';
 

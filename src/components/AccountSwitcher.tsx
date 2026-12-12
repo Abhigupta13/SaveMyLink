@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Check, ChevronDown, Plus, LogOut, Users, X, Loader2 } from 'lucide-react';
+import { Check, Plus, LogOut, Users, X, Loader2 } from 'lucide-react';
 import {
   listAccounts, switchAccount, beginAddAccount, removeAccount, signOutActive, signOutAll,
   type AccountRow,

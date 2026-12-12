@@ -16,7 +16,7 @@ interface AddLinkFormProps {
 
 // Shared add-link form: used by the TopNav modal (web) and /capture (share sheet)
 export default function AddLinkForm({ initialUrl, initialTitle, categories: initialCategories, onSaved }: AddLinkFormProps) {
-  const { toast, confirm } = useFeedback();
+  const { toast } = useFeedback();
   const [categories, setCategories] = useState(initialCategories);
   useEffect(() => { setCategories(initialCategories); }, [initialCategories]);
 

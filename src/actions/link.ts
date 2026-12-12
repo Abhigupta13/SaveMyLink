@@ -35,7 +35,7 @@ export async function getLinks(categoryId?: string, page: number = 1, limit: num
   // Server-side gate: private mode requires a verified-PIN cookie, not just client state
   if (privateSafe && !(await hasSafe(userId))) privateSafe = false;
 
-  let query: any = { userId };
+  const query: Record<string, unknown> = { userId };
 
   // Strict Filtering by Private Safe state
   if (!privateSafe) {

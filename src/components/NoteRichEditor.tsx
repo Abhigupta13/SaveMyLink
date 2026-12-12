@@ -368,7 +368,7 @@ export default function NoteRichEditor({
           <ul className="note-mention-picker" role="listbox" style={{ top: picker.top, left: picker.left }}>
             {picker.items.map((item) => (
               <li key={item.key}>
-                <button type="button" role="option" onMouseDown={(e) => e.preventDefault()} onClick={() => pickMention(item.label)}>
+                <button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pickMention(item.label)}>
                   <span className="note-mention-picker-thumb">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={item.url} alt="" />

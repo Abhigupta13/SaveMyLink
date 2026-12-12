@@ -18,6 +18,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 12 Dec 2026 — Lint budget ratchet lowered to 328 total (deploy-ready unblocked). Updated `.lintbudget.json`.
 - 12 Dec 2026 — Android in-app updates: Get the update downloads the published APK and opens the installer without Chrome (APK 1.6+); versioned APK URL and no-store header; `/download` install copy fixed. Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
 - 12 Dec 2026 — Lighter offline snapshots (50 MB cap, field allowlists) plus Digi Locker names/links in the cold-start viewer — not Drive file bytes. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 12 Dec 2026 — Android offline personal lists: last-loaded cards, notes, tasks, expenses, and links on the phone (read-only cold start via `capacitor-web/offline.html`; web uses IndexedDB while a tab is open). APK `7` / `1.6`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.

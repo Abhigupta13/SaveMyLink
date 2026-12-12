@@ -24,8 +24,7 @@ export function getEditorPlainCaret(editor: HTMLElement): number | null {
 function resolvePlainOffset(root: HTMLElement, offset: number): { node: Text; offset: number } | null {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let seen = 0;
-  let n = walker.nextNode() as Text | null;
-  while (n) {
+  for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
     const len = n.data.length;
     if (seen + len >= offset) return { node: n, offset: Math.max(0, offset - seen) };
     seen += len;

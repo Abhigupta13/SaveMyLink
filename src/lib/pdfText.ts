@@ -47,7 +47,6 @@ function isPasswordError(error: unknown, PasswordException?: typeof import('pdf-
 function passwordFailureReason(
   error: unknown,
   password: string | undefined,
-  PasswordException?: typeof import('pdf-parse').PasswordException,
 ): 'needs_password' | 'wrong_password' {
   const msg = errorsInChain(error)
     .map((e) => String(e.message || '').toLowerCase())
@@ -64,7 +63,7 @@ export async function extractPdfText(buf: Buffer, password?: string): Promise<Pd
   try {
     await ensurePdfParseEnvironment();
     const pdfParse = await import('pdf-parse');
-    const { PDFParse, PasswordException } = pdfParse;
+    const { PDFParse } = pdfParse;
 
     const opts: { data: Uint8Array; password?: string } = { data: new Uint8Array(buf) };
     if (password) opts.password = password;
@@ -87,7 +86,7 @@ export async function extractPdfText(buf: Buffer, password?: string): Promise<Pd
     const pdfParse = await import('pdf-parse').catch(() => null);
     const PasswordException = pdfParse?.PasswordException;
     if (isPasswordError(error, PasswordException)) {
-      return { ok: false, reason: passwordFailureReason(error, password, PasswordException) };
+      return { ok: false, reason: passwordFailureReason(error, password) };
     }
     if (encryptedHint && !password) {
       return { ok: false, reason: 'needs_password' };

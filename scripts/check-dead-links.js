@@ -42,7 +42,8 @@ async function main() {
       const dead = await isDead(link.url);
       if (dead !== !!link.isDead) {
         await Link.updateOne({ _id: link._id }, { $set: { isDead: dead } });
-        dead ? flagged++ : revived++;
+        if (dead) flagged++;
+        else revived++;
       }
     }));
   }

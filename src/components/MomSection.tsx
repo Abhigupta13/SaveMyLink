@@ -59,7 +59,7 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
   const { privateSafe } = useUser();
   const [moms, setMoms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [pipeline, setPipeline] = useState(''); // status text while upload/transcribe/extract runs
@@ -250,7 +250,7 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
           toast('Stopped at 20 minutes — longer meetings after the next round.', 'error');
         }
       }, 1000);
-    } catch (err) {
+    } catch {
       micBusy.current = false;   // nothing to stop, so nothing else will release it
       toast('Microphone unavailable. Check app permissions.', 'error');
     }

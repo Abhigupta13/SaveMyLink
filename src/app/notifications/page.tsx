@@ -42,7 +42,10 @@ export default function NotificationsPage() {
     }
   }, []);
 
-  useEffect(() => { if (status === 'authenticated') load(); }, [status, load]);
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    queueMicrotask(() => { void load(); });
+  }, [status, load]);
 
   if (status === 'unauthenticated') {
     return (

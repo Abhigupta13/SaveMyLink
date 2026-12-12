@@ -9,7 +9,6 @@ if (!MONGODB_URI) {
 
 /** Survives Next's dev hot-reload, which is the whole reason the connection is cached globally. */
 declare global {
-  // eslint-disable-next-line no-var
   var mongooseCache: { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null } | undefined;
 }
 

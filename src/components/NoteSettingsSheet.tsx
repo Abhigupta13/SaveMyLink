@@ -89,7 +89,7 @@ export default function NoteSettingsSheet({
               className={`note-color-swatch${color === c.id ? ' on' : ''}`}
               title={c.label}
               aria-label={c.label}
-              aria-pressed={color === c.id}
+              aria-current={color === c.id ? 'true' : undefined}
               style={c.id ? { background: c.id } : undefined}
               onClick={() => onColorChange(c.id)}
             />

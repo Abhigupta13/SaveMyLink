@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { usePreview } from '@/components/PreviewContext';
-import { updateLink, deleteLink, toggleFavorite, refreshMetadata, toggleLinkPrivacy } from '@/actions/link';
+import { updateLink, deleteLink, toggleFavorite, refreshMetadata } from '@/actions/link';
 import { useFeedback } from '@/components/ui/Feedback';
 import { useDialog, dialogProps } from '@/components/ui/useDialog';
 
-export default function LinkCard({ link, categories, privateSafe = false }: { link: any, categories: any[], privateSafe?: boolean }) {
+export default function LinkCard({ link, categories }: { link: any, categories: any[], privateSafe?: boolean }) {
   const { toast, confirm } = useFeedback();
   const { showPreview } = usePreview();
   const categoryName = link.category?.name || 'Uncategorized';
@@ -62,15 +62,6 @@ export default function LinkCard({ link, categories, privateSafe = false }: { li
       setIsFavorite(!nextFavorite); // Revert on failure
       toast(res.error || 'Failed to update favorite status', 'error');
     }
-  };
-
-  const handleTogglePrivacy = async () => {
-    setIsRefreshing(true);
-    const res = await toggleLinkPrivacy(link._id, !link.isPrivate);
-    if (!res.success) {
-      toast('Failed to update privacy: ' + res.error, 'error');
-    }
-    setIsRefreshing(false);
   };
 
   const handleRefreshMetadata = async (e?: React.MouseEvent) => {

@@ -9,7 +9,6 @@ import { useFeedback } from '@/components/ui/Feedback';
 import { formatDay } from '@/lib/time';
 
 export default function CaptureSheet({ url, title, categories }: { url?: string; title?: string; categories: any[] }) {
-  const { toast, confirm } = useFeedback();
   const router = useRouter();
   const [duplicate, setDuplicate] = useState<{ title?: string; createdAt?: string } | null>(null);
 

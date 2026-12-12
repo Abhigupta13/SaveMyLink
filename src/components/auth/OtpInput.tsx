@@ -7,12 +7,6 @@ export default function OtpInput({ value, onChange, invalid }: { value: string; 
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const digits = value.padEnd(6, ' ').slice(0, 6).split('');
 
-  const setAt = (i: number, d: string) => {
-    const next = value.padEnd(6, ' ').split('');
-    next[i] = d || ' ';
-    onChange(next.join('').replace(/ /g, ' ').trimEnd().replace(/\s/g, ''));
-  };
-
   const handleChange = (i: number, raw: string) => {
     const d = raw.replace(/\D/g, '').slice(-1);
     const arr = value.split('');

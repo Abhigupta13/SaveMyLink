@@ -34,8 +34,6 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 
   const settle = (value: boolean) => { resolver.current?.(value); resolver.current = null; setDialog(null); };
 
-  const Icon = { success: CheckCircle2, error: AlertCircle, info: Info }[toasts[0]?.kind || 'info'];
-
   return (
     <Ctx.Provider value={{ toast, confirm }}>
       {children}

@@ -17,7 +17,7 @@ function MomPageInner() {
   const [projects, setProjects] = useState<any[]>([]);
   const [active, setActive] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const myEmail = (session?.user?.email || '').toLowerCase();
 
   useEffect(() => {
@@ -105,6 +105,5 @@ function MomPageInner() {
 }
 
 export default function MomClient() {
-  const { toast, confirm } = useFeedback();
   return <Suspense fallback={null}><MomPageInner /></Suspense>;
 }

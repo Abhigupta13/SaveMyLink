@@ -105,7 +105,7 @@ export default function PinModal() {
           inputs.current[0]?.focus();
         }
       }
-    } catch (err) {
+    } catch {
       setError('An error occurred. Please try again.');
     } finally {
       setLoading(false);
