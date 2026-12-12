@@ -20,6 +20,9 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 - 12 Dec 2026 — Cards adds driving licence and passport types in the New card picker. Updated `docs/features.md`.
 - 12 Dec 2026 — Driving licence cards add relation, blood group, issue date, and address fields. Updated `docs/features.md`.
+
+- 12 Dec 2026 — Every card in the `/cards` list shares one 1.62:1 tile; driving licence and the other ID types pack name, number, and details into that face instead of using a taller tile. Updated `docs/features.md`.
+- 12 Dec 2026 — Government ID card faces use official-style layouts (emblem and field labels only, no photo or signature placeholders). Updated `docs/features.md`.
 - 16 Nov 2026 — Opening a card shows the card beside its fields. Updated `docs/features.md`.
 - 16 Nov 2026 — The cards list has no name under each card. An eye and a copy icon sit on the card. Updated `docs/features.md`.
 - 16 Nov 2026 — The run-suite skill runs typecheck, both test projects, and the lint budget, then lists each failure. Updated `docs/tech.md`.

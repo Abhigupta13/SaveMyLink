@@ -4,38 +4,11 @@ import { maskedValue } from '@/lib/cardFields';
 import {
   NETWORK_LABEL, bankLook, dobCaption, faceDigits, facePan, fieldValue, payKindLabel, payNetwork,
 } from '@/lib/cardFace';
+import {
+  AshokaEmblem, MrzBand, PanHolo, TricolorBar, UidaiMark,
+} from '@/components/GovCardArt';
 
 type FaceField = { key: string; label?: string; value: string; secret?: boolean };
-
-function Chakra() {
-  const spokes = Array.from({ length: 24 }, (_, i) => {
-    const a = (i / 24) * Math.PI * 2;
-    return {
-      x1: 16 + Math.cos(a) * 3.4,
-      y1: 16 + Math.sin(a) * 3.4,
-      x2: 16 + Math.cos(a) * 13.4,
-      y2: 16 + Math.sin(a) * 13.4,
-    };
-  });
-  return (
-    <svg className="cf-chakra" viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="14.2" fill="none" stroke="#0a3d91" strokeWidth="1.3" />
-      <circle cx="16" cy="16" r="2.1" fill="#0a3d91" />
-      {spokes.map((s, i) => (
-        <line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke="#0a3d91" strokeWidth="0.7" />
-      ))}
-    </svg>
-  );
-}
-
-function Silhouette() {
-  return (
-    <svg viewBox="0 0 48 64" aria-hidden="true" className="cf-silhouette">
-      <circle cx="24" cy="18" r="10" fill="#b7b1a4" />
-      <path d="M8 58c2-14 10-20 16-20s14 6 16 20" fill="#b7b1a4" />
-    </svg>
-  );
-}
 
 function Chip() {
   return (
@@ -153,32 +126,44 @@ function AadhaarFace({
   const address = fieldValue(fields, 'address');
   return (
     <article className="cf cf-uid" data-face="aadhaar">
-      <div className="cf-tri" aria-hidden="true"><i /><i /><i /></div>
+      <TricolorBar />
       <div className="cf-uid-body">
         <header className="cf-uid-head">
-          <Chakra />
+          <AshokaEmblem />
           <div className="cf-uid-gov">
             <div className="cf-hi">भारत सरकार</div>
             <div className="cf-en">Government of India</div>
           </div>
-          <div className="cf-uid-mark">
-            <b>आधार</b>
-            <span>Aadhaar</span>
-          </div>
+          <UidaiMark />
         </header>
-        <div className="cf-uid-mid">
-          <div className="cf-photo"><Silhouette /></div>
-          <div className="cf-uid-who">
-            <div className={`cf-uid-name${name ? '' : ' is-empty'}`}>{name || 'Name'}</div>
-            <div className="cf-uid-line"><span>{dob ? dobCaption(dob) : 'DOB'}</span>{dob || '—'}</div>
-            {gender && <div className="cf-uid-line"><span>Gender</span>{gender.toUpperCase()}</div>}
+        <div className="cf-primary">
+          <div className="cf-gov-field">
+            <span className="cf-gov-lbl">नाम / Name</span>
+            <div className={`cf-uid-name${name ? '' : ' is-empty'}`}>{name || '—'}</div>
+          </div>
+          <div className="cf-gov-field cf-uid-no-block">
+            <span className="cf-gov-lbl">आधार क्र. / Aadhaar No.</span>
+            <div className="cf-num-row cf-uid-num-row">
+              <div className="cf-uid-num">{faceDigits(number, revealed, 'unknown', 3) || '••••   ••••   ••••'}</div>
+              {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+            </div>
           </div>
         </div>
-        <div className="cf-num-row cf-uid-num-row">
-          <div className="cf-uid-num">{faceDigits(number, revealed, 'unknown', 3) || '••••   ••••   ••••'}</div>
-          {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+        <div className="cf-facts">
+          <div className="cf-uid-line">
+            <span>{dob ? `${dobCaption(dob)} / जन्म तिथि` : 'DOB / जन्म तिथि'}</span>
+            {dob || '—'}
+          </div>
+          {gender && (
+            <div className="cf-uid-line"><span>Gender / लिंग</span>{gender.toUpperCase()}</div>
+          )}
+          {address && (
+            <div className="cf-gov-field cf-fact-full">
+              <span className="cf-gov-lbl">पता / Address</span>
+              <div className="cf-uid-addr">{address}</div>
+            </div>
+          )}
         </div>
-        {address && <div className="cf-uid-addr">{address}</div>}
         <div className="cf-slogan">मेरा आधार, मेरी पहचान</div>
       </div>
     </article>
@@ -197,21 +182,169 @@ function PanFace({
   const dob = fieldValue(fields, 'dob');
   return (
     <article className="cf cf-pan" data-face="pan">
+      <TricolorBar />
       <header className="cf-pan-head">
-        <div className="cf-hi">आयकर विभाग</div>
-        <div>INCOME TAX DEPARTMENT</div>
-        <div className="cf-pan-sub">GOVT. OF INDIA</div>
+        <AshokaEmblem light />
+        <div className="cf-pan-head-txt">
+          <div className="cf-hi">आयकर विभाग</div>
+          <div>INCOME TAX DEPARTMENT</div>
+          <div className="cf-pan-sub">GOVT. OF INDIA</div>
+        </div>
       </header>
+      <PanHolo />
       <div className="cf-pan-body">
-        <div className="cf-k">Permanent Account Number</div>
-        <div className="cf-num-row">
-          <div className="cf-pan-num">{facePan(number, revealed) || '••••• ••••'}</div>
-          {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+        <div className="cf-pan-main">
+          <div className="cf-k">Permanent Account Number Card</div>
+          <div className="cf-primary">
+            <div className="cf-num-row">
+              <div className="cf-pan-num">{facePan(number, revealed) || '••••• ••••'}</div>
+              {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+            </div>
+          </div>
+          <div className="cf-facts cf-pan-meta">
+            <div><span>Name</span><b className={name ? '' : 'is-empty'}>{name || '—'}</b></div>
+            <div><span>{dob ? dobCaption(dob) : 'DOB'}</span><b>{dob || '—'}</b></div>
+          </div>
         </div>
-        <div className="cf-pan-meta">
-          <div><span>Name</span><b className={name ? '' : 'is-empty'}>{name || '—'}</b></div>
-          <div><span>{dob ? dobCaption(dob) : 'DOB'}</span><b>{dob || '—'}</b></div>
+      </div>
+    </article>
+  );
+}
+
+function DlFace({
+  fields, revealed, onToggleReveal,
+}: {
+  fields: FaceField[];
+  revealed: boolean;
+  onToggleReveal?: () => void;
+}) {
+  const name = fieldValue(fields, 'name');
+  const relation = fieldValue(fields, 'relation');
+  const number = fieldValue(fields, 'number');
+  const dob = fieldValue(fields, 'dob');
+  const bloodGroup = fieldValue(fields, 'bloodGroup');
+  const issueDate = fieldValue(fields, 'issueDate');
+  const validTill = fieldValue(fields, 'validTill');
+  const address = fieldValue(fields, 'address');
+  return (
+    <article className="cf cf-dl" data-face="dl">
+      <TricolorBar />
+      <header className="cf-dl-head">
+        <AshokaEmblem light />
+        <div className="cf-dl-head-txt">
+          <div className="cf-hi">भारत सरकार</div>
+          <div>UNION OF INDIA</div>
+          <div className="cf-dl-kind">Indian Union Driving Licence</div>
         </div>
+      </header>
+      <div className="cf-dl-body">
+        <div className="cf-primary">
+          <div className={`cf-uid-name cf-dl-name${name ? '' : ' is-empty'}`}>{name || '—'}</div>
+          <div className="cf-num-row cf-dl-lic-row">
+            <div className="cf-dl-lic">
+              <span className="cf-gov-lbl">Licence No.</span>
+              <span className="cf-dl-num">{facePan(number, revealed) || '•••• ••••'}</span>
+            </div>
+            {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+          </div>
+        </div>
+        <div className="cf-facts">
+          {relation && (
+            <div className="cf-uid-line cf-dl-rel cf-fact-full">
+              <span>S/D/W</span>
+              <span className="cf-dl-rel-val">{relation}</span>
+            </div>
+          )}
+          <div className="cf-dl-meta">
+            <div className="cf-uid-line cf-dl-meta-item"><span>{dob ? dobCaption(dob) : 'DOB'}</span>{dob || '—'}</div>
+            {bloodGroup && (
+              <div className="cf-uid-line cf-dl-meta-item"><span>Blood</span>{bloodGroup.toUpperCase()}</div>
+            )}
+            {issueDate && (
+              <div className="cf-uid-line cf-dl-meta-item"><span>Issue</span>{issueDate}</div>
+            )}
+            {validTill && (
+              <div className="cf-uid-line cf-dl-meta-item"><span>Valid</span>{validTill}</div>
+            )}
+          </div>
+          {address && (
+            <div className="cf-gov-field cf-dl-addr cf-fact-full">
+              <span className="cf-gov-lbl">Address</span>
+              <div className="cf-uid-addr cf-dl-addr-txt">{address}</div>
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function PassportFace({
+  fields, revealed, onToggleReveal,
+}: {
+  fields: FaceField[];
+  revealed: boolean;
+  onToggleReveal?: () => void;
+}) {
+  const name = fieldValue(fields, 'name');
+  const number = fieldValue(fields, 'number');
+  const dob = fieldValue(fields, 'dob');
+  const expiry = fieldValue(fields, 'expiry');
+  const placeOfIssue = fieldValue(fields, 'placeOfIssue');
+  return (
+    <article className="cf cf-passport" data-face="passport">
+      <div className="cf-passport-page">
+        <header className="cf-passport-head">
+          <AshokaEmblem light />
+          <div className="cf-passport-head-txt">
+            <div className="cf-hi">भारत गणराज्य</div>
+            <div>REPUBLIC OF INDIA</div>
+            <div className="cf-passport-sub">Type P · Country Code IND</div>
+          </div>
+        </header>
+        <div className="cf-passport-body">
+          <div className="cf-primary">
+            <div className={`cf-uid-name${name ? '' : ' is-empty'}`}>{name || '—'}</div>
+            <div className="cf-num-row cf-passport-pno">
+              <b className="cf-passport-num">{facePan(number, revealed) || '•••• ••••'}</b>
+              {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+            </div>
+          </div>
+          <div className="cf-facts cf-passport-fields">
+            <div className="cf-passport-row cf-passport-row-detail">
+              <span>Surname</span>
+              <b className={name ? '' : 'is-empty'}>{name ? name.split(/\s+/).slice(-1)[0] : '—'}</b>
+            </div>
+            <div className="cf-passport-row cf-passport-row-detail">
+              <span>Given name(s)</span>
+              <b className={name ? '' : 'is-empty'}>{name ? name.split(/\s+/).slice(0, -1).join(' ') || name : '—'}</b>
+            </div>
+            <div className="cf-passport-row">
+              <span>{dob ? dobCaption(dob) : 'Date of birth'}</span>
+              <b>{dob || '—'}</b>
+            </div>
+            {placeOfIssue && (
+              <div className="cf-passport-row">
+                <span>Place of issue</span>
+                <b>{placeOfIssue}</b>
+              </div>
+            )}
+            {expiry && (
+              <div className="cf-passport-row">
+                <span>Date of expiry</span>
+                <b>{expiry}</b>
+              </div>
+            )}
+            <div className="cf-passport-row cf-passport-pno cf-passport-pno-detail">
+              <span>Passport No.</span>
+              <div className="cf-num-row">
+                <b className="cf-passport-num">{facePan(number, revealed) || '•••• ••••'}</b>
+                {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+              </div>
+            </div>
+          </div>
+        </div>
+        <MrzBand />
       </div>
     </article>
   );
@@ -231,27 +364,38 @@ function VoterFace({
   const shown = !epic ? (revealed ? '' : '•••• ••••') : (revealed || epic.length <= 4 ? epic : `${'•'.repeat(Math.min(epic.length - 4, 6))} ${epic.slice(-4)}`);
   return (
     <article className="cf cf-voter" data-face="voter">
+      <TricolorBar />
       <header className="cf-voter-head">
-        <div>भारत निर्वाचन आयोग</div>
-        <div>ELECTION COMMISSION OF INDIA</div>
+        <AshokaEmblem light />
+        <div className="cf-voter-head-txt">
+          <div>भारत निर्वाचन आयोग</div>
+          <div>ELECTION COMMISSION OF INDIA</div>
+        </div>
       </header>
       <div className="cf-voter-body">
-        <div className="cf-voter-kind">Elector Photo Identity Card</div>
-        <div className="cf-uid-mid">
-          <div className="cf-photo"><Silhouette /></div>
-          <div className="cf-uid-who">
-            <div className={`cf-uid-name${name ? '' : ' is-empty'}`}>{name || 'Name'}</div>
-            <div className="cf-uid-line"><span>{dob ? dobCaption(dob) : 'DOB'}</span>{dob || '—'}</div>
+        <div className="cf-voter-kind">Elector&apos;s Photo Identity Card</div>
+        <div className="cf-primary">
+          <div className="cf-gov-field">
+            <span className="cf-gov-lbl">Elector&apos;s name</span>
+            <div className={`cf-uid-name${name ? '' : ' is-empty'}`}>{name || '—'}</div>
+          </div>
+          <div className="cf-gov-field">
+            <span className="cf-gov-lbl">EPIC No.</span>
+            <div className="cf-num-row">
+              <div className="cf-voter-epic">{shown || '•••• ••••'}</div>
+              {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+            </div>
           </div>
         </div>
-        <div className="cf-num-row">
-          <div>
-            <div className="cf-k">EPIC</div>
-            <div className="cf-voter-epic">{shown || '•••• ••••'}</div>
-          </div>
-          {onToggleReveal && <EyeButton revealed={revealed} onToggle={onToggleReveal} />}
+        <div className="cf-facts">
+          <div className="cf-uid-line"><span>{dob ? dobCaption(dob) : 'DOB'}</span>{dob || '—'}</div>
+          {address && (
+            <div className="cf-gov-field cf-fact-full">
+              <span className="cf-gov-lbl">Address</span>
+              <div className="cf-uid-addr">{address}</div>
+            </div>
+          )}
         </div>
-        {address && <div className="cf-uid-addr">{address}</div>}
       </div>
     </article>
   );
@@ -268,8 +412,8 @@ function CustomFace({
   const rows = fields.filter(f => f.label || f.value).slice(0, 4);
   return (
     <article className="cf cf-custom" data-face="custom">
-      <div className="cf-bank">{nickname || 'Card'}</div>
-      <div className="cf-custom-rows">
+      <div className="cf-bank cf-custom-band">{nickname || 'Card'}</div>
+      <div className="cf-facts cf-custom-rows">
         {rows.length === 0 && <div className="cf-detail">Add a field</div>}
         {rows.map(f => {
           const visible = !f.secret || revealed || !!open?.[f.key];
@@ -305,5 +449,7 @@ export default function CardFace({
   if (type === 'aadhaar') return <AadhaarFace fields={fields} revealed={revealed} onToggleReveal={onToggleReveal} />;
   if (type === 'pan') return <PanFace fields={fields} revealed={revealed} onToggleReveal={onToggleReveal} />;
   if (type === 'voter') return <VoterFace fields={fields} revealed={revealed} onToggleReveal={onToggleReveal} />;
+  if (type === 'dl') return <DlFace fields={fields} revealed={revealed} onToggleReveal={onToggleReveal} />;
+  if (type === 'passport') return <PassportFace fields={fields} revealed={revealed} onToggleReveal={onToggleReveal} />;
   return <CustomFace nickname={nickname} fields={fields} revealed={revealed} open={open} />;
 }

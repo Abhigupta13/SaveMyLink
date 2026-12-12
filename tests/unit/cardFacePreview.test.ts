@@ -52,4 +52,29 @@ describe('card face markup', () => {
     expect(html).toContain('9012');
     expect(html).not.toContain('1234');
   });
+
+  test('driving licence and passport faces mask the primary number', () => {
+    const dl = face({
+      type: 'dl',
+      nickname: 'Mine',
+      fields: [
+        { key: 'name', value: 'Rahul Sharma' },
+        { key: 'number', value: 'KA0120190001234' },
+      ],
+    });
+    expect(dl).toContain('data-face="dl"');
+    expect(dl).toContain('Indian Union Driving Licence');
+    expect(dl).toContain('1234');
+    expect(dl).not.toContain('KA01');
+
+    const passport = face({
+      type: 'passport',
+      nickname: 'Travel',
+      fields: [{ key: 'number', value: 'A1234567' }],
+    });
+    expect(passport).toContain('data-face="passport"');
+    expect(passport).toContain('Passport');
+    expect(passport).toContain('4567');
+    expect(passport).not.toContain('A123');
+  });
 });
