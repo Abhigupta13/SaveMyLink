@@ -13,7 +13,8 @@ export const metadata: Metadata = {
  */
 const SECTIONS: [string, string[]][] = [
   ['What this app is', [
-    'ALL YOU NEED keeps your links, notes, tasks, meetings, documents, cards and contacts in one place, on both the web and the Android app. The two are the same account and stay in sync.',
+    'ALL YOU NEED keeps your links, notes, tasks, meetings, documents, cards and contacts in one place, on both the web and the Android app. The two are the same account and stay in sync when you are online.',
+    'On the Android app, a slim last-loaded copy of your personal cards, notes, tasks, expenses, links, and Digi Locker entries (names and links to files — not the files themselves) can be saved on the phone (up to about 50 MB total) so you can open them read-only when mobile data or Wi‑Fi is off. That copy is removed when you sign out or switch account. The Private Safe PIN still hides content inside the app; it is not encryption on the phone either.',
     'It is built for work and for the rest of your life equally. Nothing you save is assumed to be work.',
   ]],
   ['What is yours alone', [

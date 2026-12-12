@@ -74,6 +74,8 @@ Rules in `src/lib/privacy.ts`:
 
 PIN check: 5 failures, then 15 minutes (`src/lib/pinLock.ts`). A correct PIN sets an HMAC cookie for 12 hours.
 
+**Offline (Android APK 1.6+).** After a successful PIN while online, a one-way hash is stored on the device so the offline reader can show the private vault half. That hash is not encryption. Locking the safe or signing out clears private snapshots and the hash. Only the active signed-in account keeps a snapshot; parked accounts do not. Digi Locker offline rows are **names and app/Drive links** from Mongo — not PDF bytes (those stay in Google Drive; in-app preview cache is separate).
+
 ## Admin
 
 `/admin` and the admin actions require `isAdmin` (`src/lib/isAdmin.ts`).

@@ -31,6 +31,9 @@ import NoteSettingsSheet from '@/components/NoteSettingsSheet';
 import { mentionLabelOf, isImageAttachment } from '@/lib/noteMentionLabels';
 import { noteCardStyle } from '@/lib/noteColors';
 import CachedAppFileImage from '@/components/CachedAppFileImage';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import { useAppOnline } from '@/hooks/useAppOnline';
 
 const isImage = (a: any) => (a.mimeType || '').startsWith('image/');
 const sizeOf = (b?: number) => !b ? '' : b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
@@ -52,11 +55,13 @@ export default function NotesClient() {
   const ensureDrive = useDriveGate();
   const { data: session, status } = useSession();
   const myEmail = (session?.user?.email || '').toLowerCase();
+  const online = useAppOnline();
+  const { persist, durableRead } = useOfflineListPersist('notes');
   const [notes, setNotes] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [scope, setScope] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [panelMode, setPanelMode] = useState<PanelMode | null>(null);
   const [meta, setMeta] = useState<{ updatedAt?: string; pinned?: boolean }>({});
@@ -107,16 +112,33 @@ export default function NotesClient() {
         return { notes: res.notes, projects: res.projects || [] };
       },
       apply: applyWorkspace,
+      persist: async (data) => {
+        if (wantedProject) return;
+        await persist(data.notes);
+      },
+      durableRead: async () => {
+        if (wantedProject) return null;
+        const raw = await durableRead();
+        if (!raw) return null;
+        const notes = Array.isArray(raw) ? raw : (raw as { notes?: unknown[] }).notes;
+        if (!notes) return null;
+        return { notes, projects: [] };
+      },
     });
-  }, [notesCacheKey, applyWorkspace]);
+  }, [notesCacheKey, applyWorkspace, wantedProject, persist, durableRead]);
 
   const reloadNotes = useCallback(() => {
     invalidateNotesCache();
     load(true);
   }, [load]);
 
-  useEffect(() => { if (status === 'authenticated') load(); }, [status, privateSafe, load]);
-  useEffect(() => { setHasCamera(window.matchMedia('(pointer: coarse)').matches); }, []);
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    queueMicrotask(() => { void load(); });
+  }, [status, privateSafe, load]);
+  useEffect(() => {
+    queueMicrotask(() => { setHasCamera(window.matchMedia('(pointer: coarse)').matches); });
+  }, []);
 
   const fillDraft = (note: any | null) => {
     setTitle(note?.title || '');
@@ -346,7 +368,6 @@ export default function NotesClient() {
   );
 
   if (panelMode === 'view') {
-    const id = noteIdRef.current;
     return (
       <div className="note-detail container" style={noteCardStyle(noteColor)}>
         {attachInputs}
@@ -463,11 +484,14 @@ export default function NotesClient() {
               : 'Anything you want to remember'}
           </p>
         </div>
-        <button className="btn-primary notes-new-btn" onClick={openNew}>
-          <Plus size={18} /> New
-        </button>
+        {online && (
+          <button className="btn-primary notes-new-btn" onClick={openNew}>
+            <Plus size={18} /> New
+          </button>
+        )}
       </header>
 
+      <OfflineSavedBanner />
       <div className="notes-scope-picker">
         <ProjectPicker
           projects={projects}

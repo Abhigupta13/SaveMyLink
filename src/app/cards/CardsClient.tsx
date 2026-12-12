@@ -19,6 +19,9 @@ import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
 import { useUser } from '@/components/UserContext';
 import { PrivateToggle, SafeBanner, SafeEmpty } from '@/components/PrivateSafe';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import { useAppOnline } from '@/hooks/useAppOnline';
 
 const PHOTO_MAX = 15 * 1024 * 1024;
 const PHOTO_SIDES = 2;
@@ -43,6 +46,8 @@ export default function CardsClient() {
   const { toast, confirm } = useFeedback();
   const { privateSafe } = useUser();
   const { status } = useSession();
+  const online = useAppOnline();
+  const { persist, durableRead } = useOfflineListPersist('cards');
 
   const [cards, setCards] = useState<CardRow[]>([]);
   const [q, setQ] = useState('');
@@ -89,8 +94,16 @@ export default function CardsClient() {
         return { cards: res.cards as CardRow[] };
       },
       apply,
+      persist: async (data) => persist(data.cards),
+      durableRead: async () => {
+        const raw = await durableRead();
+        if (!raw) return null;
+        if (Array.isArray(raw)) return { cards: raw as CardRow[] };
+        const o = raw as { cards?: CardRow[] };
+        return o.cards ? { cards: o.cards } : null;
+      },
     });
-  }, [cacheKey, apply]);
+  }, [cacheKey, apply, persist, durableRead]);
 
   useEffect(() => { if (status === 'authenticated') load(); }, [status, privateSafe, load]);
 
@@ -387,11 +400,14 @@ export default function CardsClient() {
           <h1 className="page-title">Cards</h1>
           <p className="page-subtitle">Tap a value to copy it.</p>
         </div>
-        <button type="button" className="btn-primary" style={{ padding: '10px 16px', borderRadius: 14, fontWeight: 800 }} onClick={startAdd}>
-          Add
-        </button>
+        {online && (
+          <button type="button" className="btn-primary" style={{ padding: '10px 16px', borderRadius: 14, fontWeight: 800 }} onClick={startAdd}>
+            Add
+          </button>
+        )}
       </header>
 
+      <OfflineSavedBanner />
       <SafeBanner noun="cards" />
       {refreshing && !loading && (
         <p style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontWeight: 600 }} aria-live="polite">Updating…</p>
@@ -514,8 +530,12 @@ export default function CardsClient() {
                     );
                   })}
                   <div className="cards-actions">
-                    <button type="button" className="btn-primary" onClick={startEdit}><Pencil size={15} /> Edit</button>
-                    <button type="button" className="icon-btn" aria-label="Delete card" onClick={remove}><Trash2 size={16} /></button>
+                    {online && (
+                      <>
+                        <button type="button" className="btn-primary" onClick={startEdit}><Pencil size={15} /> Edit</button>
+                        <button type="button" className="icon-btn" aria-label="Delete card" onClick={remove}><Trash2 size={16} /></button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

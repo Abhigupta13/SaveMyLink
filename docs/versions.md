@@ -18,6 +18,8 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 12 Dec 2026 — Lighter offline snapshots (50 MB cap, field allowlists) plus Digi Locker names/links in the cold-start viewer — not Drive file bytes. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
+- 12 Dec 2026 — Android offline personal lists: last-loaded cards, notes, tasks, expenses, and links on the phone (read-only cold start via `capacitor-web/offline.html`; web uses IndexedDB while a tab is open). APK `7` / `1.6`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 12 Dec 2026 — Android Google sign-in after logout stays in the Custom Tab handoff (no WebView OAuth fallback to Chrome); return uses an Android intent URL and `/auth/native/done`. Updated `docs/tech.md`.
 - 12 Dec 2026 — Save from SMS: dedicated native permission request (`requestSmsAccess`) so Allow SMS access opens the system prompt. Updated `docs/tech.md`.
 - 12 Dec 2026 — Save from SMS: tap-to-allow permission, app settings shortcut, sturdier inbox read on Android (APK 1.5). Updated `docs/features.md`, `docs/access.md`, and `docs/tech.md`.

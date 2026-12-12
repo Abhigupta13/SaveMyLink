@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f1e1d" />
+  <title>ALL you need — offline</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1f1e1d;
+      --card: #262624;
+      --text: #faf9f5;
+      --muted: #b0ada3;
+      --accent: #e08a6a;
+      --border: #3a3937;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    .wrap { min-height: 100dvh; padding: 12px 14px calc(90px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 1.1rem; font-weight: 800; margin: 0 0 4px; }
+    .sub { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin: 0 0 14px; line-height: 1.45; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 12px; padding: 8px 12px; font-size: 0.75rem; font-weight: 800; cursor: pointer; }
+    .tab.on { border-color: var(--accent); color: var(--accent); }
+    .list { display: grid; gap: 10px; }
+    .row { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+    .row h2 { margin: 0 0 6px; font-size: 0.92rem; font-weight: 800; }
+    .row p { margin: 0; font-size: 0.8rem; color: var(--muted); font-weight: 600; line-height: 1.45; word-break: break-word; }
+    .muted { font-size: 0.82rem; color: var(--muted); text-align: center; padding: 24px 12px; font-weight: 600; }
+    .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .btn { border: none; border-radius: 12px; padding: 10px 14px; font-weight: 800; font-size: 0.78rem; cursor: pointer; background: linear-gradient(135deg, #d97757, #a83e1b); color: #fff; }
+    .btn.ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .pin-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+    .pin-overlay.show { display: flex; }
+    .pin-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px 18px; max-width: 320px; width: 100%; text-align: center; }
+    .pin-card input { width: 100%; letter-spacing: .4em; text-align: center; font-size: 1.2rem; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); margin: 12px 0; }
+    .card-num { font-family: ui-monospace, monospace; font-size: 0.85rem; letter-spacing: 0.06em; }
+    .foot { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--border); display: flex; gap: 10px; }
+    .foot button { flex: 1; min-height: 44px; border-radius: 12px; font-weight: 800; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Saved on this phone</h1>
+    <p class="sub" id="savedAt">Reconnect to sync changes. This view is read-only.</p>
+    <div class="bar">
+      <button type="button" class="btn ghost" id="vaultBtn">Private safe</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="list" id="list"></div>
+    <p class="muted" id="empty" hidden>Nothing saved for this tab yet. Open the app online once.</p>
+  </div>
+  <div class="foot">
+    <button type="button" id="retryBtn">Try going online</button>
+  </div>
+  <div class="pin-overlay" id="pinOverlay">
+    <div class="pin-card">
+      <h2 style="margin:0 0 8px;font-size:1rem">Private safe</h2>
+      <p style="margin:0 0 8px;font-size:0.82rem;color:var(--muted);font-weight:600">Enter your 4-digit PIN to view private items saved on this device.</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" />
+      <p id="pinErr" style="color:#f87171;font-size:0.78rem;font-weight:700;min-height:1.2em"></p>
+      <button type="button" class="btn" id="pinOk">Unlock</button>
+      <button type="button" class="btn ghost" id="pinCancel" style="margin-top:10px;width:100%">Cancel</button>
+    </div>
+  </div>
+  <script>
+    var KINDS = ['cards', 'notes', 'tasks', 'expenses', 'links', 'locker'];
+    var KIND_LABEL = { cards: 'Cards', notes: 'Notes', tasks: 'Tasks', expenses: 'Expenses', links: 'Links', locker: 'Digi Locker' };
+    var state = { userId: '', vault: '0', tab: 'cards', privateUnlocked: false, data: {}, savedAt: '' };
+
+    function plugins() {
+      var c = window.Capacitor;
+      if (!c || !c.Plugins) return null;
+      return { Filesystem: c.Plugins.Filesystem, Preferences: c.Plugins.Preferences };
+    }
+
+    function waitPlugins(cb, n) {
+      n = n || 0;
+      if (plugins() || n > 80) return cb(plugins());
+      setTimeout(function () { waitPlugins(cb, n + 1); }, 40);
+    }
+
+    async function prefGet(key) {
+      var P = plugins();
+      if (!P) return null;
+      var r = await P.Preferences.get({ key: key });
+      return r.value;
+    }
+
+    async function readSnap(kind, vault) {
+      var P = plugins();
+      if (!P || !state.userId) return null;
+      var path = 'offline-snapshot/' + state.userId + '/vault-' + vault + '/' + kind + '.json';
+      try {
+        var res = await P.Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'utf8' });
+        return JSON.parse(res.data);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function hashPin(userId, pin) {
+      var text = userId + ':' + pin;
+      if (!window.crypto || !crypto.subtle) return text;
+      var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
+
+    function maskSecret(val, show) {
+      if (!val) return '—';
+      if (show) return String(val);
+      var s = String(val);
+      if (s.length <= 4) return '••••';
+      return '•••• ' + s.slice(-4);
+    }
+
+    function stripHtml(html) {
+      var d = document.createElement('div');
+      d.innerHTML = html || '';
+      return (d.textContent || '').trim().slice(0, 500);
+    }
+
+    function renderCards(rows) {
+      return rows.map(function (card) {
+        var fields = card.fields || [];
+        var num = fields.find(function (f) { return f.key === 'number' || f.label === 'Number'; });
+        var nick = card.nickname || 'Card';
+        var id = 'c-' + card._id;
+        var numVal = num && num.value ? num.value : '';
+        return '<article class="row"><h2>' + escapeHtml(nick) + '</h2>' +
+          '<p class="card-num" id="' + id + '">' + escapeHtml(maskSecret(numVal, false)) + '</p>' +
+          (numVal ? '<button type="button" class="btn ghost" style="margin-top:8px" data-reveal="' + id + '" data-val="' + escapeAttr(numVal) + '">Show number</button>' : '') +
+          '</article>';
+      }).join('');
+    }
+
+    function renderNotes(rows) {
+      return rows.map(function (n) {
+        var title = n.title || 'Note';
+        var body = stripHtml(n.body || n.content || '');
+        return '<article class="row"><h2>' + escapeHtml(title) + '</h2><p>' + escapeHtml(body || '—') + '</p></article>';
+      }).join('');
+    }
+
+    function renderTasks(rows) {
+      return rows.map(function (t) {
+        var title = t.title || 'Task';
+        var due = t.dueAt ? new Date(t.dueAt).toLocaleString() : '';
+        return '<article class="row"><h2>' + escapeHtml(title) + '</h2><p>' + escapeHtml(due || 'No due date') + '</p></article>';
+      }).join('');
+    }
+
+    function renderExpenses(rows) {
+      return rows.map(function (e) {
+        var title = e.title || e.merchant || 'Expense';
+        var amt = typeof e.amount === 'number' ? '₹' + e.amount : '';
+        return '<article class="row"><h2>' + escapeHtml(title) + '</h2><p>' + escapeHtml(amt) + '</p></article>';
+      }).join('');
+    }
+
+    function renderLinks(rows) {
+      return rows.map(function (l) {
+        var title = l.title || l.url || 'Link';
+        return '<article class="row"><h2>' + escapeHtml(title) + '</h2><p>' + escapeHtml(l.url || '') + '</p></article>';
+      }).join('');
+    }
+
+    function renderLocker(rows) {
+      return rows.map(function (d, i) {
+        var name = d.name || 'Document';
+        var folder = d.folder ? ('Folder: ' + d.folder) : '';
+        var kind = d.type === 'link' ? 'External link' : (d.mimeType || 'File on Google Drive');
+        var url = d.url || '';
+        var isProxy = url.indexOf('/api/files/') !== -1;
+        var hint = isProxy
+          ? 'Open the app online to view this file. You can copy the app link below.'
+          : (d.type === 'link' ? 'Copy the link below.' : '');
+        return '<article class="row"><h2>' + escapeHtml(name) + '</h2>' +
+          '<p>' + escapeHtml(folder) + (folder && kind ? ' · ' : '') + escapeHtml(kind) + '</p>' +
+          (hint ? '<p style="margin-top:6px;font-size:0.75rem">' + escapeHtml(hint) + '</p>' : '') +
+          (url ? '<button type="button" class="btn ghost" style="margin-top:8px" data-copy-url="' + escapeAttr(url) + '">Copy link</button>' : '') +
+          '</article>';
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    }
+    function escapeAttr(s) { return escapeHtml(s).replace(/'/g, '&#39;'); }
+
+    async function loadTab(kind) {
+      var env = await readSnap(kind, state.vault);
+      if (env && env.data) state.data[kind] = env.data;
+      else delete state.data[kind];
+      if (env && env.savedAt) {
+        state.savedAt = env.savedAt;
+        document.getElementById('savedAt').textContent =
+          'Last saved ' + new Date(env.savedAt).toLocaleString() + '. Reconnect to sync.';
+      }
+      render();
+    }
+
+    function rowsForTab() {
+      var d = state.data[state.tab];
+      if (!d) return [];
+      if (state.tab === 'cards') return Array.isArray(d) ? d : (d.cards || []);
+      if (state.tab === 'notes') return Array.isArray(d) ? d : (d.notes || []);
+      if (state.tab === 'tasks') return Array.isArray(d) ? d : (d.tasks || []);
+      if (state.tab === 'expenses') return Array.isArray(d) ? d : (d.expenses || []);
+      if (state.tab === 'links') return Array.isArray(d) ? d : (d.links || []);
+      if (state.tab === 'locker') return Array.isArray(d) ? d : (d.docs || []);
+      return [];
+    }
+
+    function render() {
+      var tabs = document.getElementById('tabs');
+      tabs.innerHTML = KINDS.map(function (k) {
+        return '<button type="button" class="tab' + (k === state.tab ? ' on' : '') + '" data-tab="' + k + '">' + KIND_LABEL[k] + '</button>';
+      }).join('');
+      var rows = rowsForTab();
+      var html = '';
+      if (state.tab === 'cards') html = renderCards(rows);
+      else if (state.tab === 'notes') html = renderNotes(rows);
+      else if (state.tab === 'tasks') html = renderTasks(rows);
+      else if (state.tab === 'expenses') html = renderExpenses(rows);
+      else if (state.tab === 'links') html = renderLinks(rows);
+      else if (state.tab === 'locker') html = renderLocker(rows);
+      document.getElementById('list').innerHTML = html;
+      document.getElementById('empty').hidden = rows.length > 0;
+      tabs.querySelectorAll('.tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.tab = btn.getAttribute('data-tab');
+          loadTab(state.tab);
+        });
+      });
+      document.querySelectorAll('[data-copy-url]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var u = btn.getAttribute('data-copy-url');
+          if (u && navigator.clipboard) navigator.clipboard.writeText(u).catch(function () {});
+          btn.textContent = 'Copied';
+          setTimeout(function () { btn.textContent = 'Copy link'; }, 1200);
+        });
+      });
+      document.querySelectorAll('[data-reveal]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-reveal');
+          var el = document.getElementById(id);
+          var val = btn.getAttribute('data-val');
+          if (!el) return;
+          if (el.dataset.shown === '1') {
+            el.textContent = maskSecret(val, false);
+            el.dataset.shown = '0';
+            btn.textContent = 'Show number';
+          } else {
+            el.textContent = val;
+            el.dataset.shown = '1';
+            btn.textContent = 'Hide number';
+            if (navigator.clipboard) navigator.clipboard.writeText(val).catch(function () {});
+          }
+        });
+      });
+    }
+
+    async function tryPrivateVault() {
+      if (state.vault === '1') {
+        state.vault = '0';
+        state.privateUnlocked = false;
+        document.getElementById('vaultBtn').textContent = 'Private safe';
+        state.data = {};
+        return loadTab(state.tab);
+      }
+      var stored = await prefGet('offline_snapshot_pin_hash');
+      if (!stored || stored.indexOf(state.userId + ':') !== 0) {
+        alert('Unlock Private Safe once while online so this device can verify your PIN offline.');
+        return;
+      }
+      document.getElementById('pinOverlay').classList.add('show');
+      document.getElementById('pinInput').value = '';
+      document.getElementById('pinErr').textContent = '';
+    }
+
+    waitPlugins(async function (P) {
+      if (!P) {
+        document.getElementById('list').innerHTML = '<p class="muted">Offline storage is unavailable in this browser.</p>';
+        return;
+      }
+      var active = await prefGet('offline_snapshot_active');
+      state.userId = await prefGet('offline_snapshot_user');
+      if (active !== '1' || !state.userId) {
+        window.location.replace('index.html?offline=1');
+        return;
+      }
+      document.getElementById('vaultBtn').addEventListener('click', tryPrivateVault);
+      document.getElementById('retryBtn').addEventListener('click', function () {
+        window.location.replace('index.html');
+      });
+      document.getElementById('pinCancel').addEventListener('click', function () {
+        document.getElementById('pinOverlay').classList.remove('show');
+      });
+      document.getElementById('pinOk').addEventListener('click', async function () {
+        var pin = document.getElementById('pinInput').value;
+        var stored = await prefGet('offline_snapshot_pin_hash');
+        var expected = stored && stored.indexOf(state.userId + ':') === 0 ? stored.slice(state.userId.length + 1) : '';
+        var hash = await hashPin(state.userId, pin);
+        if (hash !== expected) {
+          document.getElementById('pinErr').textContent = 'Incorrect PIN';
+          return;
+        }
+        state.vault = '1';
+        state.privateUnlocked = true;
+        document.getElementById('pinOverlay').classList.remove('show');
+        document.getElementById('vaultBtn').textContent = 'Back to main vault';
+        state.data = {};
+        loadTab(state.tab);
+      });
+      loadTab('cards');
+    });
+  </script>
+</body>
+</html>

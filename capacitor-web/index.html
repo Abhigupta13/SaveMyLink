@@ -89,10 +89,29 @@
       window.location.replace(appUrl);
     }
 
+    function routeOfflineOrShell() {
+      var tries = 0;
+      (function waitCap() {
+        var cap = window.Capacitor;
+        if (!cap || !cap.Plugins || !cap.Plugins.Preferences) {
+          if (++tries > 80) { showOffline(); return; }
+          setTimeout(waitCap, 40);
+          return;
+        }
+        cap.Plugins.Preferences.get({ key: 'offline_snapshot_active' }).then(function (active) {
+          if (active.value === '1') {
+            window.location.replace('offline.html');
+            return;
+          }
+          showOffline();
+        }).catch(function () { showOffline(); });
+      })();
+    }
+
     function attemptLaunch(forcedOffline) {
       resolveAppUrl().then(function (appUrl) {
         if (forcedOffline || !navigator.onLine) {
-          showOffline();
+          routeOfflineOrShell();
           return;
         }
         goOnline(appUrl);

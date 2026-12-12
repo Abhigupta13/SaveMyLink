@@ -22,6 +22,9 @@ import { useUser } from '@/components/UserContext';
 import { hintFor } from '@/lib/nav';
 import { formatDay } from '@/lib/time';
 import { ExpenseCategory, ExpenseFlow } from '@/lib/models/Expense';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import { useAppOnline } from '@/hooks/useAppOnline';
 
 interface ExpenseItem {
   _id: string;
@@ -72,6 +75,8 @@ export default function ExpensesClient() {
   const { toast, confirm } = useFeedback();
   const { privateSafe } = useUser();
   const { status } = useSession();
+  const online = useAppOnline();
+  const { persist, durableRead } = useOfflineListPersist('expenses');
 
   const [period, setPeriod] = useState<'week' | 'month' | 'year' | 'all'>('month');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -112,6 +117,7 @@ export default function ExpensesClient() {
   const loadData = useCallback(async (opts?: { force?: boolean }) => {
     const cacheKey = expenseLedgerCacheKey(period, privateSafe);
     const cached = getCachedExpenseLedger(cacheKey);
+    let durableApplied = false;
 
     if (cached && !opts?.force) {
       applyLedgerPayload(cached.expenses as ExpenseItem[], cached.analytics);
@@ -123,8 +129,33 @@ export default function ExpensesClient() {
       setLoading(false);
       setRefreshing(true);
     } else {
-      setFailed(false);
-      setLoading(true);
+      const raw = await durableRead().catch(() => null);
+      if (raw && typeof raw === 'object') {
+        const o = raw as {
+          expenses?: ExpenseItem[];
+          analytics?: NonNullable<typeof analytics>;
+          period?: typeof period;
+        };
+        const rows = Array.isArray(raw) ? (raw as ExpenseItem[]) : o.expenses;
+        const rowPeriod = Array.isArray(raw) ? period : o.period;
+        if (rows && (!rowPeriod || rowPeriod === period)) {
+          const fallbackAnalytics = {
+            totalSpent: 0,
+            totalReceived: 0,
+            net: 0,
+            count: rows.length,
+            categoryBreakdown: {},
+          };
+          applyLedgerPayload(rows, o.analytics || fallbackAnalytics);
+          setLoading(false);
+          setRefreshing(true);
+          durableApplied = true;
+        }
+      }
+      if (!durableApplied) {
+        setFailed(false);
+        setLoading(true);
+      }
     }
 
     try {
@@ -132,22 +163,22 @@ export default function ExpensesClient() {
       if (res.success && res.expenses && res.analytics) {
         applyLedgerPayload(res.expenses as ExpenseItem[], res.analytics);
         setCachedExpenseLedger(cacheKey, { expenses: res.expenses, analytics: res.analytics });
-      } else if (!cached) {
+        await persist({ period, expenses: res.expenses });
+      } else if (!cached && !durableApplied) {
         setFailed(true);
       }
     } catch (err) {
       console.error('Error loading expense data:', err);
-      if (!cached) setFailed(true);
+      if (!cached && !durableApplied) setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [period, privateSafe, applyLedgerPayload]);
+  }, [period, privateSafe, applyLedgerPayload, persist, durableRead]);
 
   useEffect(() => {
-    if (status === 'authenticated') {
-      loadData();
-    }
+    if (status !== 'authenticated') return;
+    queueMicrotask(() => { void loadData(); });
   }, [status, period, privateSafe, loadData]);
 
   const reloadLedger = useCallback(() => {
@@ -263,6 +294,7 @@ export default function ExpensesClient() {
           >
             <Search size={18} />
           </button>
+          {online && (
           <button
             type="button"
             onClick={() => setIsImportOpen(true)}
@@ -281,6 +313,8 @@ export default function ExpensesClient() {
           >
             <Upload size={17} /> Import
           </button>
+          )}
+          {online && (
           <button
             className="btn-primary"
             onClick={handleAddClick}
@@ -288,9 +322,11 @@ export default function ExpensesClient() {
           >
             <Plus size={18} /> Add Expense
           </button>
+          )}
         </div>
       </header>
 
+      <OfflineSavedBanner />
       <SafeBanner noun="expenses" />
 
       {/* Ledger summary */}

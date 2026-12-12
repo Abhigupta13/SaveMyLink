@@ -13,7 +13,7 @@ Snapshot: 24 October 2026. Package `allyouneed` at `0.1.0`.
 | Files | The user's Google Drive (`src/lib/storage.ts`). Not S3 |
 | Email | Nodemailer (`src/lib/mailer.ts`). If SMTP is unset, the message is logged |
 | AI | Gemini (chat, MOM audio, receipt extract), Groq (fallback chat, Whisper), Sarvam (optional paid speech-to-text) |
-| Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app` |
+| Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app`. Offline list snapshots (50 MB cap, allowlisted fields, kinds include `locker` metadata only): `src/lib/offlineSnapshot.ts` + `offlineSnapshotBudget.ts`; Android `@capacitor/filesystem` (`Directory.Data`); web fallback IndexedDB. Opened file bytes: `src/lib/offlineFileCache.ts`. Cold start viewer: `capacitor-web/offline.html` |
 | Host | Vercel, region `bom1` (`vercel.json`). Canonical origin `https://allyouneedvault.vercel.app` |
 
 Card photos are enlarged and sharpened in the browser, then read with Tesseract.js (`src/lib/readCardImage.ts`, parsed in `src/lib/cardScan.ts`). The picture is not uploaded and is not sent to Gemini.

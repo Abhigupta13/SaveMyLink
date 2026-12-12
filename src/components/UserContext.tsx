@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { getPinStatus, verifyPrivatePin, getSafeStatus, lockPrivateSafe } from '@/actions/pin';
 import { invalidatePersonalDataCaches, invalidateProjectWorkspaceCache } from '@/lib/appDataCache';
+import { clearOfflineVaultPrivate, persistOfflinePinHash } from '@/lib/offlineSnapshot';
 import { getHiddenFeatures, setFeatureHidden } from '@/actions/features';
 import { normalizeHidden, type HideableFeature } from '@/lib/features';
 
@@ -55,14 +56,16 @@ export function UserProvider({
 
   // Sync PIN status when session changes
   useEffect(() => {
-    if (status === 'authenticated') {
-      refreshPinStatus();
-      getHiddenFeatures().then(setHiddenFeatures).catch(() => {});
-    } else if (status === 'unauthenticated') {
-      setHasPin(false);
-      setPrivateSafeState(false);
-      setHiddenFeatures([]);
-    }
+    queueMicrotask(() => {
+      if (status === 'authenticated') {
+        refreshPinStatus();
+        getHiddenFeatures().then(setHiddenFeatures).catch(() => {});
+      } else if (status === 'unauthenticated') {
+        setHasPin(false);
+        setPrivateSafeState(false);
+        setHiddenFeatures([]);
+      }
+    });
   }, [status, accountKey]);
 
   // Persistence: cookie is a hint — the server-side PIN grant decides.
@@ -92,7 +95,11 @@ export function UserProvider({
 
   const setPrivateSafe = (value: boolean) => {
     setPrivateSafeState(value);
-    if (!value) lockPrivateSafe();   // destroy the server-side grant too
+    if (!value) {
+      lockPrivateSafe();   // destroy the server-side grant too
+      const uid = (session?.user as { id?: string } | undefined)?.id;
+      if (uid) clearOfflineVaultPrivate(uid).catch(() => {});
+    }
     document.cookie = `privateSafe=${value}; path=/; max-age=${30 * 24 * 60 * 60}`;
     setSidebarOpen(false);
     if (!value && typeof window !== 'undefined') {
@@ -128,6 +135,10 @@ export function UserProvider({
      working. */
   const verifyPin = async (pin: string) => {
     const res = await verifyPrivatePin(pin);
+    if (res.success === true) {
+      const uid = (session?.user as { id?: string } | undefined)?.id;
+      if (uid) await persistOfflinePinHash(uid, pin).catch(() => {});
+    }
     return { ok: res.success === true, error: res.success ? '' : (res.error || 'Incorrect PIN. Please try again.') };
   };
 

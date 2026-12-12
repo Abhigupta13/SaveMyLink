@@ -7,7 +7,7 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 ## Home and onboarding
 
 - **Landing** (`/`, signed out). Pitch on the page: "Record everything. Chase nobody." Tabs walk Meetings, Tasks, Jarvis, Save anything, and Project groups. Loop shown: record, read the room, confirm, chase. Copy lives in `src/components/LandingPage.tsx`.
-- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`. On a phone, the bottom bar is Home, Cards, Notes, Tasks, Expenses, MOM, and Profile; everything else is a tile here.
+- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`. **Get the update** (APK 1.6+) downloads and opens the system installer inside the app; older APKs fall back to the versioned `/app-debug.apk` link. On a phone, the bottom bar is Home, Cards, Notes, Tasks, Expenses, MOM, and Profile; everything else is a tile here.
 - **Spotlight tour** (`src/components/Tour.tsx`). MOM-first. Can be started from `/your-data`.
 - **Sample meeting.** Offered to a new account, never created unasked (`src/actions/intro.ts`).
 
@@ -97,4 +97,4 @@ Floating assistant (`JarvisWidget`) on signed-in screens except auth and the sus
 
 ## Android shell
 
-Capacitor loads the deployed site. Native pieces: share-to-save, SMS inbox picker (`SmsInbox` plugin), Chrome Custom Tab for Google sign-in and Drive consent, file download handling, local notifications, back button, network gate. `/download` serves `public/app-debug.apk`. The in-app update banner compares the installed `versionCode` with `LATEST` in `src/lib/appRelease.ts`.
+Capacitor loads the deployed site. Native pieces: share-to-save, SMS inbox picker (`SmsInbox` plugin), Chrome Custom Tab for Google sign-in and Drive consent, file download handling, local notifications, back button, offline banner (not a full-screen block). **Offline lists (APK 1.6+):** while you are online, the app overwrites one slim on-device copy per list (cards, notes, tasks, expenses, links, Digi Locker **names and URLs only** — not file bytes) in `@capacitor/filesystem`, capped at **50 MB** total for that snapshot. Opened Digi Locker **files** use a separate cache when you preview them in-app. With data off, `capacitor-web/index.html` opens a bundled read-only viewer when a snapshot exists; otherwise you see the no-network screen. Private Safe items need a successful PIN unlock online once so the device can verify offline. Sign-out removes the snapshot. `/download` serves `public/app-debug.apk`. The in-app update banner compares the installed `versionCode` with `LATEST` in `src/lib/appRelease.ts`.

@@ -1,6 +1,7 @@
 'use client';
 
 import { cancelAllLocal, scheduleWeeklyDigest } from '@/lib/taskNotifications';
+import { clearOfflineSnapshots, readOfflineSnapshotActiveFlag } from '@/lib/offlineSnapshot';
 
 /**
  * The one function every identity change calls — switch, add, sign out, sign out of all — so
@@ -39,6 +40,8 @@ export function clearPerUserClientState() {
  * ════════════════════════════════════════════════════════════════════════════════════════════
  */
 export async function finishIdentityChange(to: string = '/') {
+  const { userId } = await readOfflineSnapshotActiveFlag().catch(() => ({ userId: null as string | null }));
+  if (userId) await clearOfflineSnapshots(userId).catch(() => {});
   // While the page is still alive: once the document is gone, so is the plugin bridge.
   await cancelAllLocal().catch(() => {});
   // cancelAllLocal took the reserved weekly-digest id 1 with it. Idempotent, so it is safe to

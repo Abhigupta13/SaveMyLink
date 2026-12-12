@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { hintFor } from '@/lib/nav';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { Plus, Trash2, X, Check, ArrowRight, BadgeCheck } from 'lucide-react';
+import { Trash2, X, Check, ArrowRight, BadgeCheck } from 'lucide-react';
 import { getTasksWorkspace, getMyOpenTasks, createTask, toggleTask, deleteTask, updateTask } from '@/actions/task';
 import { createProject, deleteProject, renameProject } from '@/actions/project';
 import { AppCacheNs, invalidateProjectsCache, invalidateTasksCache } from '@/lib/appDataCache';
@@ -24,6 +24,9 @@ import { SafeBanner, SafeEmpty, PrivateToggle, droppedPrivacy } from '@/componen
 import { formatTime, formatDay } from '@/lib/time';
 import { isProjectOwner, canWrite } from '@/lib/scope';
 import { assigneeEmailsOf } from '@/lib/taskAccess';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import { useAppOnline } from '@/hooks/useAppOnline';
 
 type Group = { key: string; label: string; tasks: any[]; cls?: string };
 
@@ -70,6 +73,8 @@ export default function TasksClient() {
   const { confirmShare, shareDialog } = useShareNotice();
   const { privateSafe } = useUser();
   const { data: session, status } = useSession();
+  const online = useAppOnline();
+  const { persist, durableRead } = useOfflineListPersist('tasks');
   const [projects, setProjects] = useState<any[]>([]);
   const [activeProject, setActiveProject] = useState<any | null>(null);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -77,7 +82,7 @@ export default function TasksClient() {
   const [due, setDue] = useState('');
   const [assignee, setAssignee] = useState<string[]>([]);   // several people, one shared task
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [, setRefreshing] = useState(false);
   // Distinct from "no tasks": empty means empty, this means we could not find out.
   const [failed, setFailed] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -87,7 +92,9 @@ export default function TasksClient() {
   // The quick-add starts in whichever vault you are looking at: a task added with the safe open
   // and saved outside it would vanish the moment the list refreshed.
   const [newPrivate, setNewPrivate] = useState(false);
-  useEffect(() => { setNewPrivate(privateSafe); }, [privateSafe]);
+  useEffect(() => {
+    queueMicrotask(() => { setNewPrivate(privateSafe); });
+  }, [privateSafe]);
   // The profile default. It pre-fills the quick-add and stands in for every task written before
   // the setting existed — the phone needs it to know what a task with no reminder of its own means.
   const [reminderDefault, setReminderDefault] = useState<ReminderChoice | null>(null);
@@ -198,8 +205,25 @@ export default function TasksClient() {
         };
       },
       apply: applyWorkspace,
+      persist: async (data) => {
+        if (projectId) return;
+        await persist(data.tasks);
+      },
+      durableRead: async () => {
+        if (projectId) return null;
+        const raw = await durableRead();
+        if (!raw) return null;
+        const tasks = Array.isArray(raw) ? raw : (raw as { tasks?: unknown[] }).tasks;
+        if (!tasks) return null;
+        return {
+          projects: [],
+          tasks,
+          openTasks: [],
+          reminderDefault: null,
+        };
+      },
     });
-  }, [privateSafe, applyWorkspace]);
+  }, [privateSafe, applyWorkspace, persist, durableRead]);
 
   const reloadTasks = useCallback((projectId?: string) => {
     invalidateTasksCache();
@@ -367,6 +391,7 @@ export default function TasksClient() {
 
       {/* Personal only: a group's tasks never swap, so the banner would be describing a list the
           safe is not touching. */}
+      <OfflineSavedBanner />
       {!activeProject && <SafeBanner noun="tasks" />}
 
       {editing && (
@@ -432,6 +457,7 @@ export default function TasksClient() {
         </div>
       )}
 
+      {online && (
       <form onSubmit={handleCreate} className="quick-add" data-tour="task-add">
         <div className="quick-add-main">
           <input type="text" disabled={!canEdit}
@@ -453,6 +479,7 @@ export default function TasksClient() {
           {!activeProject && <PrivateToggle compact value={newPrivate} onChange={setNewPrivate} />}
         </div>
       </form>
+      )}
 
       {loading && tasks.length === 0 ? (
         <Loading label="Loading your tasks" />
@@ -465,7 +492,7 @@ export default function TasksClient() {
         <div className="empty-state">
           <p style={{ fontWeight: 800, marginBottom: '4px' }}>Nothing here yet</p>
           <p className="empty-hint">{hintFor('/tasks')}</p>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Add a task above. Give it a due time and you'll get reminders.</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Add a task above. Give it a due time and you&apos;ll get reminders.</p>
         </div>
       ) : (
         groups.map(g => (

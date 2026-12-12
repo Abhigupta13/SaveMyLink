@@ -5,7 +5,7 @@ import { hintFor } from '@/lib/nav';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { getDocuments, addDocument, deleteDocument, moveDocument, fileDocumentUnderProject } from '@/actions/document';
-import { goConnectDrive, DRIVE_OUTCOME_MESSAGE, type DriveOutcome } from '@/lib/driveConnect';
+import { goConnectDrive } from '@/lib/driveConnect';
 import { useDriveGate } from '@/components/useDriveGate';
 import { getProjects } from '@/actions/project';
 import DocPreviewModal from '@/components/DocPreviewModal';
@@ -17,6 +17,9 @@ import LoadError from '@/components/ui/LoadError';
 import { useShareNotice } from '@/components/ShareNotice';
 import { useUser } from '@/components/UserContext';
 import { SafeBanner, SafeEmpty, PrivateToggle, droppedPrivacy } from '@/components/PrivateSafe';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import { useAppOnline } from '@/hooks/useAppOnline';
 
 interface DocType {
   _id: string;
@@ -37,10 +40,12 @@ export default function DLockerPage() {
   const { toast, confirm } = useFeedback();
   const { confirmShare, shareDialog } = useShareNotice();
   const { privateSafe } = useUser();
+  const online = useAppOnline();
+  const { persist, durableRead } = useOfflineListPersist('locker');
   // Asks before the picker rather than after the upload: documents go to the user own Drive, so
   // with none connected the file dialog can only ever end in a failure.
   const ensureDrive = useDriveGate();
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   const router = useRouter();
   
   const [docs, setDocs] = useState<DocType[]>([]);
@@ -62,7 +67,9 @@ export default function DLockerPage() {
   // Uploading with the safe open files into the safe. Anything else drops the document into the
   // half of the locker the user cannot currently see.
   const [docPrivate, setDocPrivate] = useState(false);
-  useEffect(() => { setDocPrivate(privateSafe); }, [privateSafe]);
+  useEffect(() => {
+    queueMicrotask(() => { setDocPrivate(privateSafe); });
+  }, [privateSafe]);
   const [externalLink, setExternalLink] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   /* The name the picker last filled in. Choosing a file names the document for you — nobody wants
@@ -90,25 +97,38 @@ export default function DLockerPage() {
         setDocs(res.docs);
         setFailed(false);
         setCachedOffline([]);
+        await persist(res.docs);
       } else {
         setFailed(true);
+        const raw = await durableRead().catch(() => null);
+        const fromSnap = raw
+          ? (Array.isArray(raw) ? raw : (raw as { docs?: DocType[] }).docs)
+          : null;
+        if (fromSnap?.length) setDocs(fromSnap as DocType[]);
         listCachedFiles().then(setCachedOffline).catch(() => setCachedOffline([]));
       }
     } catch {
       setFailed(true);
+      const raw = await durableRead().catch(() => null);
+      const fromSnap = raw
+        ? (Array.isArray(raw) ? raw : (raw as { docs?: DocType[] }).docs)
+        : null;
+      if (fromSnap?.length) setDocs(fromSnap as DocType[]);
       listCachedFiles().then(setCachedOffline).catch(() => setCachedOffline([]));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [persist, durableRead]);
 
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/auth/signin');
-    } else if (status === 'authenticated') {
-      fetchDocs();
-      getProjects().then(r => { if (r.success) setProjects(r.projects || []); }).catch(() => {});
-    }
+    queueMicrotask(() => {
+      if (status === 'unauthenticated') {
+        router.push('/auth/signin');
+      } else if (status === 'authenticated') {
+        void fetchDocs();
+        getProjects().then(r => { if (r.success) setProjects(r.projects || []); }).catch(() => {});
+      }
+    });
   }, [status, router, fetchDocs]);
 
   // Folders in use, straight off the documents — anything saved before folders existed has no
@@ -201,16 +221,6 @@ export default function DLockerPage() {
     }
   };
 
-  const getDocIcon = (doc: DocType) => {
-    if (doc.type === 'link') return '🔗';
-    const mime = doc.mimeType || '';
-    if (mime.includes('image')) return '🖼️';
-    if (mime.includes('pdf')) return '📄';
-    if (mime.includes('video')) return '🎥';
-    if (mime.includes('audio')) return '🎵';
-    return '📁';
-  };
-
   const kindOf = kindOfDoc;
   const extOf = extOfDoc;
   const favicon = (url: string) => { try { return `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=128`; } catch { return ''; } };
@@ -263,15 +273,24 @@ export default function DLockerPage() {
           <h1 className="page-title">Digi Locker</h1>
           <p className="page-subtitle">Your documents, PDFs & important files</p>
         </div>
-        <button className="add-doc-btn" onClick={() => setIsAddingDoc(true)}>
-          <span className="plus-icon">+</span>
-          Add document
-        </button>
+        {online && (
+          <button className="add-doc-btn" onClick={() => setIsAddingDoc(true)}>
+            <span className="plus-icon">+</span>
+            Add document
+          </button>
+        )}
       </header>
 
+      <OfflineSavedBanner />
       {/* The locker has no scope switch — personal and group documents share one grid — so the
           banner has to admit that only half of it swapped. */}
       <SafeBanner noun="files" />
+
+      {failed && docs.length > 0 && !showingOfflineCopy && (
+        <div className="offline-locker-banner" role="status">
+          Could not reach the server — showing document names and links saved on this device. File contents open when you reconnect (or from files you opened before in this session).
+        </div>
+      )}
 
       {showingOfflineCopy && (
         <div className="offline-locker-banner" role="status">
@@ -334,9 +353,11 @@ export default function DLockerPage() {
             <p>{docs.length
               ? 'Add a document here, or pick another folder above.'
               : 'Store PDFs, images, or important links and access them from any device.'}</p>
-            <button className="btn-explore" onClick={() => { setDocFolder(activeFolder === ALL ? DEFAULT_FOLDER : activeFolder); setIsAddingDoc(true); }}>
-              {docs.length ? 'Add a document' : 'Upload your first document'}
-            </button>
+            {online && (
+              <button className="btn-explore" onClick={() => { setDocFolder(activeFolder === ALL ? DEFAULT_FOLDER : activeFolder); setIsAddingDoc(true); }}>
+                {docs.length ? 'Add a document' : 'Upload your first document'}
+              </button>
+            )}
           </div>
         )}
       </div>

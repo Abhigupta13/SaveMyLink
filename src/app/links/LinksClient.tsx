@@ -12,11 +12,14 @@ import { useView } from '@/components/ViewContext';
 import { AppCacheNs, invalidateLinksCache } from '@/lib/appDataCache';
 import { runStaleQuery } from '@/lib/runStaleQuery';
 import Loading from '@/components/ui/Loading';
+import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 
 export default function LinksClient() {
   const searchParams = useSearchParams();
   const { privateSafe } = useUser();
   const { columns } = useView();
+  const { persist, durableRead } = useOfflineListPersist('links');
 
   const [categoryId, setCategoryId] = useState<string | undefined>(() => {
     const c = searchParams.get('category');
@@ -35,10 +38,12 @@ export default function LinksClient() {
   const limit = columns === 1 ? 10 : columns === 2 ? 20 : 40;
 
   useEffect(() => {
-    const c = searchParams.get('category');
-    setCategoryId(c && c !== 'all' ? c : undefined);
-    setSearch(searchParams.get('search') || undefined);
-    setPage(Number(searchParams.get('page')) || 1);
+    queueMicrotask(() => {
+      const c = searchParams.get('category');
+      setCategoryId(c && c !== 'all' ? c : undefined);
+      setSearch(searchParams.get('search') || undefined);
+      setPage(Number(searchParams.get('page')) || 1);
+    });
   }, [searchParams]);
 
   const cacheKey = `${categoryId || 'all'}:${search || ''}:${page}:${privateSafe ? '1' : '0'}:${columns}`;
@@ -63,8 +68,22 @@ export default function LinksClient() {
         setTotalCount(data.totalCount);
         setCategories(data.categories);
       },
+      persist: async (data) => {
+        await persist(data.links);
+      },
+      durableRead: async () => {
+        const raw = await durableRead();
+        if (!raw) return null;
+        const links = Array.isArray(raw) ? raw : (raw as { links?: unknown[] }).links;
+        if (!links) return null;
+        return {
+          links,
+          totalCount: links.length,
+          categories: [],
+        };
+      },
     });
-  }, [cacheKey, categoryId, page, limit, search, privateSafe]);
+  }, [cacheKey, categoryId, page, limit, search, privateSafe, persist, durableRead]);
 
   useEffect(() => {
     load();
@@ -95,6 +114,7 @@ export default function LinksClient() {
         onCategoryChange={onCategoryChange}
       />
 
+      <OfflineSavedBanner />
       <SafeBanner noun="links" open={privateSafe} />
 
       {loading && links.length === 0 ? (
