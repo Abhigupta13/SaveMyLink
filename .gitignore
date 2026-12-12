@@ -22,6 +22,8 @@
 /build
 
 # misc
+# Accidental local eslint output (literal %TEMP% folder name on Windows)
+/%TEMP%/
 .DS_Store
 *.pem
 
