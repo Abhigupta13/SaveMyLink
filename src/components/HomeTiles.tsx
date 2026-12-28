@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { LayoutGrid, List } from 'lucide-react';
 import { NAV } from '@/lib/nav';
@@ -26,9 +26,13 @@ export default function HomeTiles() {
     const feature = featureForHref(n.href);
     return !feature || !isHiddenFeature(hiddenFeatures, feature);
   });
-  const [view, setView] = useState<'grid' | 'list'>('grid');
-
-  useEffect(() => { try { const v = localStorage.getItem('homeView'); if (v === 'list' || v === 'grid') setView(v); } catch {} }, []);
+  const [view, setView] = useState<'grid' | 'list'>(() => {
+    try {
+      const v = localStorage.getItem('homeView');
+      if (v === 'list' || v === 'grid') return v;
+    } catch { /* private mode */ }
+    return 'grid';
+  });
   const toggleView = () => {
     const next = view === 'grid' ? 'list' : 'grid';
     setView(next);
