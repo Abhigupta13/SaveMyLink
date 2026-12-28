@@ -18,6 +18,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 28 Dec 2026 — Save from SMS redesign: Inbox/Saved tabs, instant save to account (`SavedSms`), swipe + undo, optional convert from Saved. Updated `docs/features.md`, `docs/access.md`, and `docs/tech.md`.
 - 28 Dec 2026 — Android Google sign-in uses the Play Services account sheet (ID token + `google-id-token`); `server.url` loads the live site so native plugins work (APK `10` / `1.6.3`). Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
 - 28 Dec 2026 — Android allows navigation to the production host so the local shell can open the live site (APK `9` / `1.6.2`). Updated `docs/tech.md`.
 - 28 Dec 2026 — Profile **Log out** closes the account sheet before confirm, clears the session via NextAuth when no other account remains, and lands on sign-in. Confirm/toasts render in a document portal for Android touch. Updated `docs/features.md`.

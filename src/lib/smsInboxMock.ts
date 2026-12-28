@@ -20,6 +20,13 @@ export const SMS_MOCK_MESSAGES: SmsInboxRow[] = [
     date: Date.now() - 86_400_000,
     read: false,
   },
+  {
+    id: 'mock-3',
+    address: '+919876543210',
+    body: 'Package arriving tomorrow between 2–5pm. Track at example.com/track/9X2',
+    date: Date.now() - 172_800_000,
+    read: true,
+  },
 ];
 
 export function smsMockEnabled(): boolean {

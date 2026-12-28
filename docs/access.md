@@ -122,12 +122,13 @@ There is no feature-flag service. Per-user switches that exist: `jarvisConfirmSh
 
 ## Android SMS (Save from SMS)
 
-- **Who:** Signed-in user on the native APK only. The website cannot read SMS.
-- **When:** Only after the user opens `/sms-inbox` (linked from Profile in the app), taps **Allow SMS access**, and grants `READ_SMS` / `RECEIVE_SMS` at runtime. `RECEIVE_SMS` is for refreshing the list when a new text arrives; listing uses `READ_SMS` only. Returning from Android app settings re-checks permission automatically.
-- **What leaves the phone:** Nothing until the user saves a chosen message as a note, task, or expense through the review sheet. Expense is not offered while that person has hidden Expenses. No full inbox sync to MongoDB.
-- **What is not read:** RCS / Google Messages chat threads that are not stored as classic SMS in the Telephony provider.
+- **Who:** Signed-in user. **Inbox** (read classic SMS) is native APK only. **Saved** (messages stored in the account) works on the web and in the APK.
+- **When:** Inbox listing only after the user opens `/sms-inbox`, taps **Allow SMS access**, and grants `READ_SMS` / `RECEIVE_SMS` at runtime. `RECEIVE_SMS` refreshes the list when a new text arrives; listing uses `READ_SMS` only. Returning from app settings re-checks permission automatically.
+- **What leaves the phone:** Nothing until the user explicitly saves a message (swipe right, Save button, or bulk save). Saved SMS text is stored in MongoDB (`SavedSms`) for that `userId` only. Convert to note, task, or expense is optional and creates a separate vault record; the saved SMS row remains.
+- **Private Safe:** Saved SMS rows follow `privateFilter` like personal contacts. Jarvis does not read saved SMS in this release.
+- **What is not read:** RCS / Google Messages chat threads that are not stored as classic SMS in the Telephony provider. No full inbox sync.
 - **Fallback:** Share plain text from another app to `/capture` (no SMS permission).
-- **Local state:** Saved message ids are kept on device (`@capacitor/preferences`) to hide rows already filed into the vault.
+- **Local state:** Per-account dismissed device message ids and swipe-hint flag (`src/lib/smsInboxLocal.ts`, `@capacitor/preferences`). Legacy on-device “saved to note” marks still hide those inbox rows until cleared.
 
 ## Account deletion
 

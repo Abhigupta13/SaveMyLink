@@ -24,7 +24,7 @@ const SECTIONS: [string, string[]][] = [
     'Items marked private, and anything in the Private Safe, are hidden behind your 4-digit PIN and are not shown in the normal view until you unlock it.',
   ]],
   ['What we can see', [
-    'We host the app, so your links, notes, tasks, contacts, meeting transcripts, group chat messages and card numbers sit in a database we operate. Card numbers include credit and debit cards, Aadhaar, PAN, voter ID, and any custom card. Being straight about what that means: the Private Safe PIN hides content inside the app, but it is not encryption — someone with direct access to our servers could read what is stored, including the items you marked private and including those card numbers.',
+    'We host the app, so your links, notes, tasks, contacts, text messages you save from SMS, meeting transcripts, group chat messages and card numbers sit in a database we operate. Card numbers include credit and debit cards, Aadhaar, PAN, voter ID, and any custom card. Being straight about what that means: the Private Safe PIN hides content inside the app, but it is not encryption — someone with direct access to our servers could read what is stored, including the items you marked private and including those card numbers.',
     'Uploaded files are the one exception, and deliberately so — they are not in our database at all. See “Files and uploads” below.',
     'We do not read your content, and we do not sell it, share it or use it to train anything. But we would rather tell you the limits of that promise than let you assume a stronger one.',
     'If you handle something you would not want any service operator to be able to read, keep it somewhere built for that.',

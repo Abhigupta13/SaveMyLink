@@ -8,29 +8,33 @@ import { createContact } from '@/actions/contact';
 import { useFeedback } from '@/components/ui/Feedback';
 import { useUser } from '@/components/UserContext';
 import { firstLine, phonesMatch, suggestAmountFromSms } from '@/lib/smsParse';
-import { markSmsSaved, type SmsSavedKind } from '@/lib/smsSavedLocal';
-import type { SmsInboxRow } from '@/lib/native/smsInbox';
+import { markSavedSmsConverted } from '@/actions/savedSms';
+import type { SmsConvertedKind } from '@/lib/models/SavedSms';
 import { formatDay } from '@/lib/time';
 import { X } from 'lucide-react';
 
 type ContactHint = { _id?: string; name: string; phone?: string; email?: string };
 
+export type SmsConvertSource = {
+  body: string;
+  address?: string;
+  receivedAt: string;
+};
+
 export default function SmsSaveReviewSheet({
+  savedSmsId,
   message,
   saveAs,
   senderLabel,
   contact,
-  queueIndex,
-  queueTotal,
   onDone,
   onCancel,
 }: {
-  message: SmsInboxRow;
-  saveAs: SmsSavedKind;
+  savedSmsId: string;
+  message: SmsConvertSource;
+  saveAs: SmsConvertedKind;
   senderLabel: string;
   contact?: ContactHint | null;
-  queueIndex: number;
-  queueTotal: number;
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -40,10 +44,7 @@ export default function SmsSaveReviewSheet({
   const [isPrivate, setIsPrivate] = useState(false);
   const [addContact, setAddContact] = useState(!contact);
 
-  const when = useMemo(
-    () => formatDay(new Date(message.date).toISOString()),
-    [message.date],
-  );
+  const when = useMemo(() => formatDay(message.receivedAt), [message.receivedAt]);
 
   const [noteTitle, setNoteTitle] = useState(senderLabel);
   const [noteBody, setNoteBody] = useState(
@@ -74,6 +75,7 @@ export default function SmsSaveReviewSheet({
         }
       }
 
+      let recordId: string | undefined;
       if (saveAs === 'note') {
         const res = await createNote({
           title: noteTitle.trim() || senderLabel,
@@ -85,6 +87,7 @@ export default function SmsSaveReviewSheet({
           setSaving(false);
           return;
         }
+        recordId = res.note?._id ? String(res.note._id) : undefined;
       } else if (saveAs === 'task') {
         if (!taskTitle.trim()) {
           toast('Task title is required', 'error');
@@ -100,6 +103,7 @@ export default function SmsSaveReviewSheet({
           setSaving(false);
           return;
         }
+        recordId = res.task?._id ? String(res.task._id) : undefined;
       } else {
         if (expensesOff) {
           toast('Expenses is turned off. Turn it on in Profile.', 'error');
@@ -124,10 +128,14 @@ export default function SmsSaveReviewSheet({
           setSaving(false);
           return;
         }
+        recordId = res.expense?._id ? String(res.expense._id) : undefined;
       }
 
-      await markSmsSaved(message.id, saveAs);
-      toast('Saved', 'success');
+      if (recordId) {
+        const mark = await markSavedSmsConverted(savedSmsId, saveAs, recordId);
+        if (!mark.success) toast(mark.error, 'error');
+      }
+      toast(`Saved as ${kindLabel}`, 'success');
       onDone();
     } finally {
       setSaving(false);
@@ -147,13 +155,8 @@ export default function SmsSaveReviewSheet({
         <div className="sheet-head">
           <div>
             <h2 id="sms-review-title" className="modal-title" style={{ margin: 0 }}>
-              Save as {kindLabel}
+              Convert to {kindLabel}
             </h2>
-            {queueTotal > 1 && (
-              <p style={{ margin: '6px 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Message {queueIndex + 1} of {queueTotal}
-              </p>
-            )}
           </div>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onCancel}>
             <X size={20} />
@@ -271,7 +274,7 @@ export default function SmsSaveReviewSheet({
             Cancel
           </button>
           <button type="button" className="btn primary" onClick={save} disabled={saving || (saveAs === 'expense' && expensesOff)}>
-            {saving ? 'Saving…' : `Save ${kindLabel}`}
+            {saving ? 'Saving…' : `Create ${kindLabel}`}
           </button>
         </div>
       </div>

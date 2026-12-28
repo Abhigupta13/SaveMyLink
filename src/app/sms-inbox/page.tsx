@@ -1,9 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { MessageSquareText, RefreshCw, Settings, Smartphone, StickyNote, CheckSquare, Wallet } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import {
+  MessageSquareText, RefreshCw, Settings, Smartphone,
+} from 'lucide-react';
+import type { MutableRefObject } from 'react';
 import {
   getSmsPermission,
   listSmsInbox,
@@ -14,48 +18,109 @@ import {
   smsInboxAvailable,
   type SmsInboxRow,
 } from '@/lib/native/smsInbox';
-import { filterVisibleSms, smsListEmptyCopy } from '@/lib/smsInboxFilter';
+import { filterVisibleSms, filterSavedSmsRows, smsListEmptyCopy } from '@/lib/smsInboxFilter';
+import { groupSmsByDay } from '@/lib/smsInboxGroup';
 import { smsMockEnabled } from '@/lib/smsInboxMock';
 import { getContacts } from '@/actions/contact';
-import { getSavedSmsIdSet, type SmsSavedKind } from '@/lib/smsSavedLocal';
+import { getSavedSmsIdSet } from '@/lib/smsSavedLocal';
+import {
+  getDismissedDeviceIds,
+  markDeviceDismissed,
+  unmarkDeviceDismissed,
+  hasUsedSmsSwipe,
+  setUsedSmsSwipe,
+  migrateLegacySmsInboxLocal,
+} from '@/lib/smsInboxLocal';
+import { smsSourceKey } from '@/lib/smsSourceKey';
+import {
+  listSavedSms,
+  saveSmsFromInbox,
+  deleteSavedSms,
+  getSavedSmsSourceKeys,
+  type SavedSmsRow,
+} from '@/actions/savedSms';
+import SmsInboxSwipeRow from '@/components/SmsInboxSwipeRow';
+import SmsInboxReadSheet from '@/components/SmsInboxReadSheet';
+import SavedSmsDetailSheet from '@/components/SavedSmsDetailSheet';
 import SmsSaveReviewSheet, { findContactByPhone } from '@/components/SmsSaveReviewSheet';
-import { formatDay } from '@/lib/time';
+import SmsUndoBar from '@/components/SmsUndoBar';
+import { initialFor } from '@/lib/avatar';
+import { suggestAmountFromSms } from '@/lib/smsParse';
 import { useFeedback } from '@/components/ui/Feedback';
-import { useUser } from '@/components/UserContext';
+import type { SmsConvertedKind } from '@/lib/models/SavedSms';
 
 type ContactRow = { _id?: string; name: string; phone?: string; email?: string };
-
 type PermUi = 'loading' | 'needs_access' | 'granted' | 'denied';
+type Tab = 'inbox' | 'saved';
+
+type UndoState =
+  | { kind: 'save'; savedRecordIds: string[]; deviceIds: string[]; keys: string[] }
+  | { kind: 'dismiss'; deviceIds: string[] }
+  | null;
+
+function previewBody(body: string) {
+  const amt = suggestAmountFromSms(body);
+  const short = (body || '').slice(0, 140);
+  if (amt == null) return short + ((body || '').length > 140 ? '…' : '');
+  const marker = amt.toLocaleString('en-IN');
+  return short.replace(marker, `₹${marker}`);
+}
+
+function formatRowTime(date: number) {
+  const d = new Date(date);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 export default function SmsInboxPage() {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
+  const search = useSearchParams();
   const { toast } = useFeedback();
-  const { isFeatureOff } = useUser();
-  const expensesOff = isFeatureOff('expenses');
+  const userId = (session?.user as { id?: string } | undefined)?.id ?? '';
   const mockMode = smsMockEnabled();
 
+  const [tab, setTab] = useState<Tab>(search.get('tab') === 'saved' ? 'saved' : 'inbox');
   const [native, setNative] = useState<boolean | null>(null);
   const [perm, setPerm] = useState<PermUi>('loading');
   const [messages, setMessages] = useState<SmsInboxRow[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+  const [savedRows, setSavedRows] = useState<SavedSmsRow[]>([]);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+  const [legacySavedIds, setLegacySavedIds] = useState<Set<string>>(new Set());
+  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
+  const [sourceKeyMap, setSourceKeyMap] = useState<Map<string, string>>(new Map());
   const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [q, setQ] = useState('');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
-  const [hideSaved, setHideSaved] = useState(true);
   const [askBusy, setAskBusy] = useState(false);
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [listEpoch, setListEpoch] = useState(0);
+  const [readInbox, setReadInbox] = useState<SmsInboxRow | null>(null);
+  const [detailSaved, setDetailSaved] = useState<SavedSmsRow | null>(null);
+  const [convertKind, setConvertKind] = useState<SmsConvertedKind | null>(null);
+  const [undo, setUndo] = useState<UndoState>(null);
+  const longPressRef = useRef<number | null>(null);
 
-  const [reviewQueue, setReviewQueue] = useState<SmsInboxRow[]>([]);
-  const [reviewKind, setReviewKind] = useState<SmsSavedKind | null>(null);
-  const [reviewIndex, setReviewIndex] = useState(0);
+  useEffect(() => { smsInboxAvailable().then(setNative).catch(() => setNative(false)); }, []);
 
-  useEffect(() => {
-    smsInboxAvailable().then(setNative).catch(() => setNative(false));
-  }, []);
+  const labelFor = useCallback(
+    (address: string) => {
+      const c = findContactByPhone(contacts, address);
+      return c?.name || address || 'Unknown';
+    },
+    [contacts],
+  );
 
   const refreshSaved = useCallback(async () => {
-    setSavedIds(await getSavedSmsIdSet());
+    const res = await listSavedSms();
+    if (res.success) setSavedRows(res.rows);
+    const keys = await getSavedSmsSourceKeys();
+    if (keys.success) setSavedKeys(new Set(keys.keys));
   }, []);
 
   const loadInbox = useCallback(async () => {
@@ -64,7 +129,6 @@ export default function SmsInboxPage() {
     try {
       const rows = await listSmsInbox(120);
       setMessages(rows);
-      await refreshSaved();
     } catch {
       setMessages([]);
       const msg = 'Could not read SMS on this device. Check app permissions in Settings.';
@@ -73,7 +137,7 @@ export default function SmsInboxPage() {
     } finally {
       setLoading(false);
     }
-  }, [refreshSaved, toast]);
+  }, [toast]);
 
   const applyPermission = useCallback(async () => {
     try {
@@ -82,23 +146,47 @@ export default function SmsInboxPage() {
       if (norm === 'granted') {
         setPerm('granted');
         await loadInbox();
-      } else if (norm === 'denied') {
-        setPerm('denied');
-      } else {
-        setPerm('needs_access');
-      }
+      } else if (norm === 'denied') setPerm('denied');
+      else setPerm('needs_access');
     } catch {
       setPerm('needs_access');
     }
   }, [loadInbox]);
 
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const [savedRes, keys, dismissed, legacy, swiped] = await Promise.all([
+        listSavedSms(),
+        getSavedSmsSourceKeys(),
+        getDismissedDeviceIds(userId),
+        getSavedSmsIdSet(),
+        hasUsedSmsSwipe(userId),
+      ]);
+      await migrateLegacySmsInboxLocal(userId);
+      if (savedRes.success) setSavedRows(savedRes.rows);
+      if (keys.success) setSavedKeys(new Set(keys.keys));
+      setDismissedIds(dismissed);
+      setLegacySavedIds(legacy);
+      setShowSwipeHint(!swiped);
+      const contactsRes = await getContacts();
+      if (contactsRes.success && contactsRes.contacts) setContacts(contactsRes.contacts as ContactRow[]);
+    } catch { /* offline or transient */ }
+  }, [userId]);
+
+  useEffect(() => {
+    if (status !== 'authenticated' || !userId) return;
+    queueMicrotask(() => { void loadWorkspace(); });
+  }, [status, userId, loadWorkspace]);
+
   useEffect(() => {
     if (status !== 'authenticated' || native !== true) return;
-    setPerm('loading');
-    applyPermission().catch(() => setPerm('needs_access'));
-    getContacts().then(r => {
-      if (r.success && r.contacts) setContacts(r.contacts as ContactRow[]);
-    }).catch(() => {});
+    void (async () => {
+      try {
+        await applyPermission();
+      } catch {
+        setPerm('needs_access');
+      }
+    })();
   }, [status, native, applyPermission]);
 
   useEffect(() => {
@@ -123,6 +211,127 @@ export default function SmsInboxPage() {
     return () => { stop?.(); };
   }, [perm, loadInbox]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!messages.length) {
+        setSourceKeyMap(new Map());
+        return;
+      }
+      const entries = await Promise.all(
+        messages.map(async m => [m.id, await smsSourceKey({ address: m.address, body: m.body, date: m.date })] as const),
+      );
+      if (!cancelled) setSourceKeyMap(new Map(entries));
+    })();
+    return () => { cancelled = true; };
+  }, [messages]);
+
+  const resolveSourceKey = useCallback(
+    (m: SmsInboxRow) => sourceKeyMap.get(m.id) ?? null,
+    [sourceKeyMap],
+  );
+
+  const visibleInbox = useMemo(
+    () => filterVisibleSms(messages, {
+      savedSourceKeys: savedKeys,
+      legacySavedDeviceIds: legacySavedIds,
+      dismissedDeviceIds: dismissedIds,
+      resolveSourceKey,
+      query: q,
+      labelFor,
+    }),
+    [messages, q, savedKeys, legacySavedIds, dismissedIds, resolveSourceKey, labelFor],
+  );
+
+  const visibleSaved = useMemo(
+    () => filterSavedSmsRows(savedRows, q),
+    [savedRows, q],
+  );
+
+  const inboxGroups = useMemo(() => groupSmsByDay(visibleInbox), [visibleInbox]);
+  const emptyCopy = smsListEmptyCopy(messages.length, visibleInbox.length, loadError);
+
+  const markSwiped = async () => {
+    if (!userId) return;
+    await setUsedSmsSwipe(userId);
+    setShowSwipeHint(false);
+  };
+
+  const runSave = async (rows: SmsInboxRow[]) => {
+    if (!rows.length) return;
+    await markSwiped();
+    const res = await saveSmsFromInbox(rows.map(m => ({
+      address: m.address,
+      senderName: labelFor(m.address || ''),
+      body: m.body || '',
+      date: m.date,
+    })));
+    if (!res.success) {
+      toast(res.error, 'error');
+      return;
+    }
+    setSavedKeys(prev => new Set([...prev, ...res.keys]));
+    await refreshSaved();
+    setListEpoch(e => e + 1);
+    setReadInbox(null);
+    setSelectionMode(false);
+    setSelected(new Set());
+    setUndo({
+      kind: 'save',
+      savedRecordIds: res.saved.map(s => s._id),
+      deviceIds: rows.map(r => r.id),
+      keys: res.keys,
+    });
+    toast(rows.length > 1 ? `Saved ${rows.length} messages` : 'Saved', 'success');
+  };
+
+  const runDismiss = async (rows: SmsInboxRow[]) => {
+    if (!userId || !rows.length) return;
+    await markSwiped();
+    for (const m of rows) await markDeviceDismissed(userId, m.id);
+    setDismissedIds(prev => {
+      const next = new Set(prev);
+      rows.forEach(r => next.add(r.id));
+      return next;
+    });
+    setListEpoch(e => e + 1);
+    setReadInbox(null);
+    setSelectionMode(false);
+    setSelected(new Set());
+    setUndo({ kind: 'dismiss', deviceIds: rows.map(r => r.id) });
+  };
+
+  const onUndo = async () => {
+    if (!undo || !userId) return;
+    if (undo.kind === 'save') {
+      for (const id of undo.savedRecordIds) await deleteSavedSms(id);
+      setSavedKeys(prev => {
+        const next = new Set(prev);
+        undo.keys.forEach(k => next.delete(k));
+        return next;
+      });
+      await refreshSaved();
+    } else {
+      for (const id of undo.deviceIds) await unmarkDeviceDismissed(userId, id);
+      setDismissedIds(prev => {
+        const next = new Set(prev);
+        undo.deviceIds.forEach(id => next.delete(id));
+        return next;
+      });
+    }
+    setUndo(null);
+    setListEpoch(e => e + 1);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const onAllowSms = async () => {
     setAskBusy(true);
     try {
@@ -131,9 +340,7 @@ export default function SmsInboxPage() {
       if (norm === 'granted') {
         setPerm('granted');
         await loadInbox();
-      } else {
-        setPerm(norm === 'denied' ? 'denied' : 'needs_access');
-      }
+      } else setPerm(norm === 'denied' ? 'denied' : 'needs_access');
     } catch (err) {
       setPerm('denied');
       const detail = err instanceof Error ? err.message : '';
@@ -148,227 +355,101 @@ export default function SmsInboxPage() {
     }
   };
 
-  const onOpenSettings = async () => {
-    try {
-      await openSmsAppSettings();
-    } catch {
-      toast('Could not open app settings', 'error');
-    }
-  };
-
-  const labelFor = useCallback(
-    (address: string) => {
-      const c = findContactByPhone(contacts, address);
-      return c?.name || address || 'Unknown';
-    },
-    [contacts],
-  );
-
-  const visible = useMemo(
-    () => filterVisibleSms(messages, { hideSaved, savedIds, query: q, labelFor }),
-    [messages, q, hideSaved, savedIds, labelFor],
-  );
-
-  const emptyCopy = smsListEmptyCopy(messages.length, visible.length, loadError);
-
-  const toggle = (id: string) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const startSave = (kind: SmsSavedKind) => {
-    if (kind === 'expense' && expensesOff) return;
-    const queue = messages.filter(m => selected.has(m.id));
-    if (!queue.length) return;
-    setReviewKind(kind);
-    setReviewQueue(queue);
-    setReviewIndex(0);
-  };
-
-  const activeReview = reviewKind && reviewQueue.length ? reviewQueue[reviewIndex] : null;
-
-  if (native === null || status === 'loading') {
-    return <div className="page narrow"><p style={{ color: 'var(--text-secondary)' }}>Loading…</p></div>;
-  }
-
-  if (native === false) {
-    return (
-      <div className="page narrow">
-        <h1 className="page-title">Save from SMS</h1>
-        <p style={{ lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: 16 }}>
-          Classic SMS can only be read inside the Android app. The website cannot access your messages.
-        </p>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 16 }}>
-          On localhost, add <code>?smsMock=1</code> to this URL to walk through the screen with sample messages.
-        </p>
-        <Link href="/download" className="btn primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <Smartphone size={18} /> Get the Android app
-        </Link>
-      </div>
-    );
+  if (status === 'loading' || native === null) {
+    return <div className="page narrow sms-page"><p className="sms-hint">Loading…</p></div>;
   }
 
   if (status === 'unauthenticated') {
     return (
-      <div className="page narrow">
+      <div className="page narrow sms-page">
         <h1 className="page-title">Save from SMS</h1>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 16 }}>Sign in to save messages into your vault.</p>
+        <p className="sms-hint">Sign in to save and view messages in your account.</p>
         <Link href="/auth/signin" className="btn primary">Sign in</Link>
       </div>
     );
   }
 
-  return (
-    <div className="page narrow">
-      <h1 className="page-title">Save from SMS</h1>
-      <p style={{ fontSize: '0.88rem', lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: 14 }}>
-        Pick classic SMS on this phone. Chat (RCS) in Google Messages does not appear here. Nothing is uploaded until you save.
-      </p>
+  const inboxBlockedWeb = native === false && tab === 'inbox';
+  const savedCount = savedRows.length;
+  const inboxCount = visibleInbox.length;
 
-      {mockMode && (
-        <p style={{ fontSize: '0.8rem', color: 'var(--accent-color)', marginBottom: 12 }}>
-          Dev mock: sample inbox only on localhost with ?smsMock=1.
+  return (
+    <div className="page narrow sms-page">
+      <div className="sms-page-head">
+        <h1 className="page-title" style={{ margin: 0 }}>Save from SMS</h1>
+        <button
+          type="button"
+          className="btn secondary"
+          aria-label="Refresh"
+          onClick={() => (tab === 'saved' ? refreshSaved() : loadInbox())}
+          disabled={loading && tab === 'inbox'}
+        >
+          <RefreshCw size={18} style={loading && tab === 'inbox' ? { animation: 'spin 0.8s linear infinite' } : undefined} />
+        </button>
+      </div>
+
+      <div className="sms-tabs" role="tablist">
+        <button type="button" role="tab" className={`sms-tab${tab === 'inbox' ? ' on' : ''}`} aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')}>
+          Inbox{native ? ` (${inboxCount})` : ''}
+        </button>
+        <button type="button" role="tab" className={`sms-tab${tab === 'saved' ? ' on' : ''}`} aria-selected={tab === 'saved'} onClick={() => setTab('saved')}>
+          Saved ({savedCount})
+        </button>
+      </div>
+
+      <div className="sms-toolbar">
+        <input className="input" placeholder="Search sender or text" value={q} onChange={e => setQ(e.target.value)} />
+        {tab === 'inbox' && native && perm === 'granted' && (
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => { setSelectionMode(s => !s); setSelected(new Set()); }}
+          >
+            {selectionMode ? 'Done' : 'Select'}
+          </button>
+        )}
+      </div>
+
+      {mockMode && tab === 'inbox' && (
+        <p className="sms-hint">Dev mock: localhost with ?smsMock=1</p>
+      )}
+
+      {showSwipeHint && tab === 'inbox' && native && perm === 'granted' && (
+        <p className="sms-hint">
+          Swipe <strong style={{ color: 'var(--success-color)' }}>right to save</strong> or{' '}
+          <strong style={{ color: 'var(--danger-color)' }}>left to remove</strong> from this list.
         </p>
       )}
 
-      {perm === 'loading' && (
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Checking SMS access…</p>
-      )}
-
-      {perm === 'needs_access' && (
-        <div
-          style={{
-            padding: '14px 16px', borderRadius: '14px', marginBottom: 16,
-            background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)',
-          }}
-        >
-          <p style={{ margin: '0 0 12px', fontSize: '0.88rem', lineHeight: 1.6 }}>
-            To list text messages on this phone, allow SMS access. Nothing is sent to the server until you pick messages and save them.
-          </p>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => onAllowSms()}
-            disabled={askBusy}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 10 }}
-          >
-            {askBusy ? 'Waiting…' : 'Allow SMS access'}
-          </button>
-          <p style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
-            Or share one message from Google Messages into ALL you need instead.
-          </p>
-          <Link href="/capture" className="btn secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-            <MessageSquareText size={16} /> Share a message instead
-          </Link>
-        </div>
-      )}
-
-      {perm === 'denied' && (
-        <div
-          style={{
-            padding: '14px 16px', borderRadius: '14px', marginBottom: 16,
-            background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)',
-          }}
-        >
-          <p style={{ margin: '0 0 10px', fontSize: '0.88rem', lineHeight: 1.6 }}>
-            SMS access is off. Tap below to open this app in Android settings and turn on SMS. On some phones (including OnePlus), if you installed the APK from the website, open the three-dot menu → <strong>Allow restricted settings</strong>, then allow SMS.
-          </p>
-          <p style={{ margin: '0 0 12px', fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
-            When you return here, the inbox will refresh automatically.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" className="btn primary" onClick={() => onOpenSettings()} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <Settings size={16} /> Open app settings
-            </button>
-            <button type="button" className="btn secondary" onClick={() => onAllowSms()} disabled={askBusy}>
-              Try again
-            </button>
-            <Link href="/capture" className="btn secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-              <MessageSquareText size={16} /> Share a message instead
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {perm === 'granted' && (
+      {tab === 'saved' && (
         <>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-            <input
-              className="input"
-              placeholder="Search sender or text"
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              style={{ flex: '1 1 180px' }}
-            />
-            <button type="button" className="btn secondary" onClick={() => loadInbox()} disabled={loading} aria-label="Refresh">
-              <RefreshCw size={18} style={loading ? { animation: 'spin 0.8s linear infinite' } : undefined} />
-            </button>
-          </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', marginBottom: 14, color: 'var(--text-secondary)' }}>
-            <input type="checkbox" checked={hideSaved} onChange={e => setHideSaved(e.target.checked)} />
-            Hide messages already saved
-          </label>
-
-          {selected.size > 0 && (
-            <div
-              style={{
-                display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14, padding: '12px',
-                borderRadius: '14px', background: 'var(--bg-tertiary)', border: '1px solid var(--border-color)',
-              }}
-            >
-              <span style={{ fontSize: '0.85rem', fontWeight: 700, alignSelf: 'center' }}>{selected.size} selected</span>
-              <button type="button" className="btn secondary" onClick={() => startSave('note')}>
-                <StickyNote size={16} /> Note
-              </button>
-              <button type="button" className="btn secondary" onClick={() => startSave('task')}>
-                <CheckSquare size={16} /> Task
-              </button>
-              {!expensesOff && (
-                <button type="button" className="btn secondary" onClick={() => startSave('expense')}>
-                  <Wallet size={16} /> Expense
-                </button>
-              )}
-              <button type="button" className="btn ghost" onClick={() => setSelected(new Set())}>Clear</button>
-            </div>
-          )}
-
-          {emptyCopy && !loading ? (
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{emptyCopy}</p>
+          {visibleSaved.length === 0 ? (
+            <p className="sms-hint">Saved messages from SMS appear here. On Android, swipe right in Inbox to save.</p>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {visible.map(m => {
-                const label = labelFor(m.address || '');
-                const checked = selected.has(m.id);
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {visibleSaved.map(row => {
+                const label = row.senderName || row.address || 'Unknown';
+                const amt = suggestAmountFromSms(row.body);
                 return (
-                  <li key={m.id}>
-                    <label
-                      style={{
-                        display: 'flex', gap: 12, padding: '12px 14px', borderRadius: '14px', cursor: 'pointer',
-                        background: checked ? 'var(--bg-tertiary)' : 'transparent',
-                        border: `1px solid ${checked ? 'var(--accent-color)' : 'var(--border-color)'}`,
-                      }}
-                    >
-                      <input type="checkbox" checked={checked} onChange={() => toggle(m.id)} style={{ marginTop: 4 }} />
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
-                          <strong style={{ fontSize: '0.92rem' }}>{label}</strong>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                            {formatDay(new Date(m.date).toISOString())}
+                  <li key={row._id} style={{ marginBottom: 8 }}>
+                    <button type="button" className="sms-row-card" onClick={() => setDetailSaved(row)}>
+                      <span className="sms-row-avatar">{initialFor(label, row.address)}</span>
+                      <span className="sms-row-main">
+                        <span className="sms-row-top">
+                          <span className="sms-row-name">{label}</span>
+                          <span className="sms-row-time">{formatRowTime(new Date(row.receivedAt).getTime())}</span>
+                        </span>
+                        <span className="sms-row-preview">
+                          {amt != null && <strong>₹{amt.toLocaleString('en-IN')} · </strong>}
+                          {(row.body || '').slice(0, 120)}{(row.body || '').length > 120 ? '…' : ''}
+                        </span>
+                        {row.convertedTo && (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--accent-color)', marginTop: 4, display: 'block' }}>
+                            Converted to {row.convertedTo.kind}
                           </span>
-                        </span>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {(m.body || '').slice(0, 160)}{(m.body || '').length > 160 ? '…' : ''}
-                        </span>
-                        {savedIds.has(m.id) && (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--accent-color)', marginTop: 4, display: 'block' }}>Saved</span>
                         )}
                       </span>
-                    </label>
+                    </button>
                   </li>
                 );
               })}
@@ -377,32 +458,214 @@ export default function SmsInboxPage() {
         </>
       )}
 
-      {activeReview && reviewKind && (
-        <SmsSaveReviewSheet
-          message={activeReview}
-          saveAs={reviewKind}
-          senderLabel={labelFor(activeReview.address || '')}
-          contact={findContactByPhone(contacts, activeReview.address || '')}
-          queueIndex={reviewIndex}
-          queueTotal={reviewQueue.length}
-          onCancel={() => {
-            setReviewQueue([]);
-            setReviewKind(null);
-            setReviewIndex(0);
+      {tab === 'inbox' && inboxBlockedWeb && (
+        <div className="sms-web-inbox-card">
+          <p>Classic SMS can only be read in the Android app. Your <strong>Saved</strong> list is available here on the web.</p>
+          <Link href="/download" className="btn primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Smartphone size={18} /> Get the Android app
+          </Link>
+          <p style={{ marginTop: 14, fontSize: '0.82rem' }}>
+            Local dev: <code>?smsMock=1</code> on this URL.
+          </p>
+        </div>
+      )}
+
+      {tab === 'inbox' && native && perm === 'loading' && <p className="sms-hint">Checking SMS access…</p>}
+
+      {tab === 'inbox' && native && perm === 'needs_access' && (
+        <div className="sms-perm-card">
+          <p>Allow SMS access to list text messages on this phone. Nothing is stored in your account until you save.</p>
+          <button type="button" className="btn primary" onClick={onAllowSms} disabled={askBusy}>
+            {askBusy ? 'Waiting…' : 'Allow SMS access'}
+          </button>
+          <Link href="/capture" className="btn secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <MessageSquareText size={16} /> Share a message instead
+          </Link>
+        </div>
+      )}
+
+      {tab === 'inbox' && native && perm === 'denied' && (
+        <div className="sms-perm-card">
+          <p>SMS access is off. Open app settings and turn on SMS. On some phones, enable <strong>Allow restricted settings</strong> first for sideloaded APKs.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button type="button" className="btn primary" onClick={() => openSmsAppSettings().catch(() => toast('Could not open settings', 'error'))}>
+              <Settings size={16} /> Open app settings
+            </button>
+            <button type="button" className="btn secondary" onClick={onAllowSms} disabled={askBusy}>Try again</button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'inbox' && native && perm === 'granted' && (
+        <>
+          {emptyCopy && !loading ? (
+            <p className="sms-hint">{emptyCopy}</p>
+          ) : (
+            inboxGroups.map(group => (
+              <section key={group.label}>
+                <h3 className="sms-day-label">{group.label}</h3>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {group.items.map(m => {
+                    const label = labelFor(m.address || '');
+                    const amt = suggestAmountFromSms(m.body || '');
+                    const picked = selected.has(m.id);
+                    return (
+                      <li key={`${m.id}-${listEpoch}`}>
+                        <SmsInboxSwipeRow
+                          selectionMode={selectionMode}
+                          disabled={!!convertKind || !!readInbox}
+                          onTap={() => { if (selectionMode) toggleSelect(m.id); else setReadInbox(m); }}
+                          onSave={() => { void runSave([m]); }}
+                          onDismiss={() => { void runDismiss([m]); }}
+                        >
+                          <SmsInboxRowCard
+                            m={m}
+                            label={label}
+                            amt={amt}
+                            selectionMode={selectionMode}
+                            picked={picked}
+                            onToggle={() => toggleSelect(m.id)}
+                            longPressRef={longPressRef}
+                            onLongPress={() => { setSelectionMode(true); toggleSelect(m.id); }}
+                          />
+                        </SmsInboxSwipeRow>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
+        </>
+      )}
+
+      {selectionMode && selected.size > 0 && tab === 'inbox' && (
+        <div className="sms-select-bar">
+          <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{selected.size} selected</span>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              const rows = messages.filter(m => selected.has(m.id));
+              void runSave(rows);
+            }}
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            className="btn secondary danger-outline"
+            onClick={() => {
+              const rows = messages.filter(m => selected.has(m.id));
+              void runDismiss(rows);
+            }}
+          >
+            Remove
+          </button>
+          <button type="button" className="btn ghost" onClick={() => setSelected(new Set())}>Clear</button>
+        </div>
+      )}
+
+      {undo && (
+        <SmsUndoBar
+          message={undo.kind === 'save' ? 'Saved to your account' : 'Removed from list'}
+          onUndo={() => { void onUndo(); }}
+          onDone={() => setUndo(null)}
+        />
+      )}
+
+      {readInbox && (
+        <SmsInboxReadSheet
+          message={readInbox}
+          senderLabel={labelFor(readInbox.address || '')}
+          onClose={() => setReadInbox(null)}
+          onSave={() => { void runSave([readInbox]); }}
+          onRemove={() => { void runDismiss([readInbox]); }}
+        />
+      )}
+
+      {detailSaved && !convertKind && (
+        <SavedSmsDetailSheet
+          row={detailSaved}
+          onClose={() => setDetailSaved(null)}
+          onUpdated={async () => {
+            const res = await listSavedSms();
+            if (!res.success) return;
+            setSavedRows(res.rows);
+            setDetailSaved(cur => res.rows.find(x => x._id === cur?._id) || cur);
           }}
+          onConvert={kind => setConvertKind(kind)}
+          onDeleted={() => { setDetailSaved(null); void refreshSaved(); }}
+        />
+      )}
+
+      {detailSaved && convertKind && (
+        <SmsSaveReviewSheet
+          savedSmsId={detailSaved._id}
+          message={{ body: detailSaved.body, address: detailSaved.address, receivedAt: detailSaved.receivedAt }}
+          saveAs={convertKind}
+          senderLabel={detailSaved.senderName || detailSaved.address}
+          contact={findContactByPhone(contacts, detailSaved.address || '')}
+          onCancel={() => setConvertKind(null)}
           onDone={async () => {
-            if (reviewIndex + 1 < reviewQueue.length) {
-              setReviewIndex(i => i + 1);
-            } else {
-              setReviewQueue([]);
-              setReviewKind(null);
-              setReviewIndex(0);
-              setSelected(new Set());
-              await refreshSaved();
-              await loadInbox();
+            setConvertKind(null);
+            const res = await listSavedSms();
+            if (res.success) {
+              setSavedRows(res.rows);
+              setDetailSaved(res.rows.find(r => r._id === detailSaved._id) || detailSaved);
             }
           }}
         />
+      )}
+    </div>
+  );
+}
+
+function SmsInboxRowCard({
+  m, label, amt, selectionMode, picked, onToggle, longPressRef, onLongPress,
+}: {
+  m: SmsInboxRow;
+  label: string;
+  amt: number | null;
+  selectionMode: boolean;
+  picked: boolean;
+  onToggle: () => void;
+  longPressRef: MutableRefObject<number | null>;
+  onLongPress: () => void;
+}) {
+  return (
+    <div
+      className={`sms-row-card sms-inbox-card${selectionMode && picked ? ' select-on' : ''}`}
+      onPointerDown={() => {
+        if (selectionMode) return;
+        longPressRef.current = window.setTimeout(onLongPress, 520);
+      }}
+      onPointerUp={() => {
+        if (longPressRef.current != null) {
+          window.clearTimeout(longPressRef.current);
+          longPressRef.current = null;
+        }
+      }}
+      onPointerCancel={() => {
+        if (longPressRef.current != null) {
+          window.clearTimeout(longPressRef.current);
+          longPressRef.current = null;
+        }
+      }}
+    >
+      <span className="sms-row-avatar">{initialFor(label, m.address)}</span>
+      <span className="sms-row-main">
+        <span className="sms-row-top">
+          <span className="sms-row-name">{label}</span>
+          <span className="sms-row-time">{formatRowTime(m.date)}</span>
+        </span>
+        <span className="sms-row-preview">
+          {amt != null && <strong>₹{amt.toLocaleString('en-IN')} · </strong>}
+          {previewBody(m.body || '')}
+        </span>
+      </span>
+      {selectionMode && (
+        <input type="checkbox" className="sms-row-check" checked={picked} onChange={onToggle} onClick={e => e.stopPropagation()} />
       )}
     </div>
   );

@@ -181,25 +181,23 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {native && (
-        <section className="set-group">
-          <h2 className="set-label">Capture</h2>
-          <div className="set-card">
-            <Link href="/sms-inbox" className="set-row">
-              <span className="row-icon"><MessageSquareText size={18} strokeWidth={2.2} /></span>
-              <span className="set-row-text">
-                <span className="set-row-title">Save from SMS</span>
-                <span className="set-row-sub">
-                  {isFeatureOff('expenses')
-                    ? 'Pick messages on this phone and save them as notes or tasks'
-                    : 'Pick messages on this phone and save them as notes, tasks, or expenses'}
-                </span>
+      <section className="set-group">
+        <h2 className="set-label">Capture</h2>
+        <div className="set-card">
+          <Link href="/sms-inbox" className="set-row">
+            <span className="row-icon"><MessageSquareText size={18} strokeWidth={2.2} /></span>
+            <span className="set-row-text">
+              <span className="set-row-title">Save from SMS</span>
+              <span className="set-row-sub">
+                {native
+                  ? 'Swipe to save texts from this phone — open Saved on any device'
+                  : 'View saved messages here; read the phone inbox in the Android app'}
               </span>
-              <ChevronRight className="set-row-go" size={18} />
-            </Link>
-          </div>
-        </section>
-      )}
+            </span>
+            <ChevronRight className="set-row-go" size={18} />
+          </Link>
+        </div>
+      </section>
 
       <section className="set-group">
         <h2 className="set-label">Features</h2>

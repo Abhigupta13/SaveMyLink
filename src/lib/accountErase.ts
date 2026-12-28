@@ -28,6 +28,7 @@ import Task from '@/lib/models/Task';
 import { Mom } from '@/lib/models/Mom';
 import { Document } from '@/lib/models/Document';
 import { Contact } from '@/lib/models/Contact';
+import { SavedSms } from '@/lib/models/SavedSms';
 import { Card } from '@/lib/models/Card';
 import { Suggestion } from '@/lib/models/Suggestion';
 import { Event } from '@/lib/models/Event';
@@ -130,6 +131,7 @@ export async function eraseAccount(userId: string, email: string, role: string) 
     Mom.deleteMany({ userId, projectId: null }),
     Document.deleteMany({ user: userId, projectId: null }),
     Contact.deleteMany({ userId }),
+    SavedSms.deleteMany({ userId }),
     Card.deleteMany({ userId }),
     Suggestion.deleteMany({ userId }),
     Event.deleteMany({ actorId: userId }),
