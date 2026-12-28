@@ -18,6 +18,15 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 28 Dec 2026 — My Journey video draws the route by distance and holds the destination label until arrival, so cities are not marked before the traveler gets there. Updated `docs/features.md`.
+- 28 Dec 2026 — My Journey 1x/2x/4x/8x speed applies to both replay and the downloaded MP4; the Save Video screen shows how long the clip will be. Updated `docs/features.md`, `docs/tech.md`.
+- 28 Dec 2026 — My Journey uses a From → To date range (default: all dates in the file) for replay and video, no year buttons. IndexedDB schema v4. Updated `docs/features.md`, `docs/tech.md`.
+- 28 Dec 2026 — My Journey reel matches the Astra reference more closely: tighter follow camera, gold date HUD, month timeline bar, gold traveler marker, named cities only, 1080p60 when the encoder allows. Updated `docs/features.md`, `docs/tech.md`.
+- 28 Dec 2026 — My Journey reel export (NASA Blue Marble, progressive routes, city labels, zoom-out finale), GPS paths merged into trips, bundled city names, IndexedDB schema v3. Updated `docs/features.md`, `docs/tech.md`.
+- 28 Dec 2026 — My Journey draws the full route from one map source, paints routes on style load, parses Timeline once per file pick with year buttons and cancelable stages, merges duplicate trip/path lines, fixes km, bumps IndexedDB to schema v2, smooths playback outside React, and speeds video export (shared layers, zoom-out, solid readout backing, 720p fallback). Updated `docs/features.md`, `docs/tech.md`.
+- 28 Dec 2026 — Large Timeline files parse in a Web Worker with path simplification; loading shows file size and progress copy. Updated `docs/tech.md`.
+- 28 Dec 2026 — My Journey export guide includes a Web (Takeout) tab; same replay and video on desktop browsers. Updated `docs/features.md`.
+- 28 Dec 2026 — My Journey (`/journey`): Timeline export guide, on-device parse and replay (MapLibre), optional Reel export (Mediabunny), Profile hide switch, IndexedDB cleared on sign-out. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, `docs/strategy.md`, `src/lib/manual.ts`, and `/terms`.
 - 12 Dec 2026 — Lint budget ratchet lowered to 328 total (deploy-ready unblocked). Updated `.lintbudget.json`.
 - 12 Dec 2026 — Android in-app updates: Get the update downloads the published APK and opens the installer without Chrome (APK 1.6+); versioned APK URL and no-store header; `/download` install copy fixed. Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
 - 12 Dec 2026 — Lighter offline snapshots (50 MB cap, field allowlists) plus Digi Locker names/links in the cold-start viewer — not Drive file bytes. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.

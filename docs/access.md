@@ -107,7 +107,9 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 | Ordinary upload | 4MB | `src/lib/storage.ts` |
 | Meeting audio action | 30MB body limit | `next.config.ts` |
 
-There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`). Those five hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all five are on.
+There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`, `journey`). Those six hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all six are on.
+
+**My Journey** is session-gated like the rest of the app. Timeline files and exported videos are processed on the device only; cleaned journeys sit in IndexedDB keyed by user id and are wiped on identity change (`clearAllJourneys` in `finishIdentityChange`). Map tile requests go to the basemap provider and reveal which areas were viewed. Jarvis does not read journey data.
 
 ## Android in-app update (APK 1.6+)
 

@@ -221,7 +221,7 @@ export default function TopNav() {
       {/* Not on the settings page. This searches links — the bar it opens says "Search your
           links…" — and on /profile it was a shortcut to somewhere else that cost 66px of every
           row, wrapping "Where your files are kept" onto two lines just to stay clear of it. */}
-      {effectivePath !== '/profile' && (
+      {effectivePath !== '/profile' && effectivePath !== '/journey' && (
         <button className={`search-fab ${showSearchBar ? 'active' : ''}`} onClick={goSearch} title="Search" aria-label="Search">
           <Search size={20} strokeWidth={2.4} />
         </button>

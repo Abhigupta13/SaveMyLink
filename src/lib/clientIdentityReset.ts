@@ -2,6 +2,7 @@
 
 import { cancelAllLocal, scheduleWeeklyDigest } from '@/lib/taskNotifications';
 import { clearOfflineSnapshots, readOfflineSnapshotActiveFlag } from '@/lib/offlineSnapshot';
+import { clearAllJourneys } from '@/lib/journey/store';
 
 /**
  * The one function every identity change calls — switch, add, sign out, sign out of all — so
@@ -47,6 +48,7 @@ export async function finishIdentityChange(to: string = '/') {
   // cancelAllLocal took the reserved weekly-digest id 1 with it. Idempotent, so it is safe to
   // pair unconditionally, and pairing it here is what stops a call site forgetting.
   await scheduleWeeklyDigest().catch(() => {});
+  await clearAllJourneys().catch(() => {});
   clearPerUserClientState();
   window.location.assign(to);
 }

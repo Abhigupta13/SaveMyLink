@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     // Generated, never hand-edited, and replaced wholesale on every sync.
     "android/app/src/main/assets/**",
     "next-env.d.ts",
+  // Vendored MapLibre worker copied from node_modules on predev/prebuild.
+    "public/maplibre/**",
   ]),
 ]);
 

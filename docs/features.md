@@ -7,9 +7,13 @@ Signed-out visitors see the landing page. Signed-in people land on Home. Global 
 ## Home and onboarding
 
 - **Landing** (`/`, signed out). Pitch on the page: "Record everything. Chase nobody." Tabs walk Meetings, Tasks, Jarvis, Save anything, and Project groups. Loop shown: record, read the room, confirm, chase. Copy lives in `src/components/LandingPage.tsx`.
-- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`. **Get the update** (APK 1.6+) downloads and opens the system installer inside the app; older APKs fall back to the versioned `/app-debug.apk` link. On a phone, the bottom bar is Home, Cards, Notes, Tasks, Expenses, MOM, and Profile; everything else is a tile here.
+- **Home** (`/`, signed in). Vault tiles, Getting Started checklist (`src/lib/intro.ts`), punctuality score, a short weekly digest, notifications, and an update banner when the installed APK is behind `src/lib/appRelease.ts`. **Get the update** (APK 1.6+) downloads and opens the system installer inside the app; older APKs fall back to the versioned `/app-debug.apk` link. On a phone, the bottom bar is Home, Cards, Notes, Tasks, Expenses, MOM, and Profile; everything else is a tile here (including **My Journey**).
 - **Spotlight tour** (`src/components/Tour.tsx`). MOM-first. Can be started from `/your-data`.
 - **Sample meeting.** Offered to a new account, never created unasked (`src/actions/intro.ts`).
+
+## My Journey
+
+- **My Journey** (`/journey`). Signed-in only. Works on the web and in the Android app. A short guide explains Timeline export on **web** (Google Takeout), Android, or iPhone, then pick the JSON or ZIP on this device. Large files are read and parsed once in a Web Worker; changing dates or home/work only rebuilds the route. The raw export is not stored on the server; a cleaned route (trips, legs, stops, km) is kept in IndexedDB per user (schema v4; re-pick your file after an upgrade) and cleared on sign-out or account switch. Replay forward, backward, or on autoplay on a satellite or street map (MapLibre; tiles from EOX Sentinel Cloudless 2016 or OpenFreeMap). Loading shows the stage and **Cancel**. Default range is every date in the file; Options and Save Video have From → To (and All dates). Home and work visits are hidden by default. GPS path segments attach to the trip they belong to; trip distance does not double-count. City names use a bundled on-device place list. Replay speed (1x / 2x / 4x / 8x) is the same for watching and the MP4 (1x is a 60-second follow plus a short zoom-out; default 2x is about 34 seconds). **Save Video** renders a vertical reel-style MP4 at that speed: NASA Blue Marble map, camera follows the traveler (long-haul lines may run off-frame), progressive neon routes that stop at the traveler, named city labels that appear on arrival, a gold glowing marker, gold date HUD, month timeline bar, then a zoom-out to the selected range (no music). Default title **My Travel Timeline**. Preview still before export. Mediabunny H.264; prefers 1080×1920 at 60 fps, then 30 fps, then 720×1280. On the web it downloads; in the Android app it can share from cache. Profile can hide this screen (`journey` in `hiddenFeatures`).
 
 ## Capture
 
@@ -37,6 +41,7 @@ Engineering rule from `DECISION.md`: do not regress this loop. Changes near `src
 
 `/tasks`, and the task list inside a project.
 
+- Add a task: title, optional due date, optional reminder, optional assignee. View-only members see a short notice instead of the form.
 - Due date, reminder schedule (default about 85% of the way to the due date; overridable per task and as a profile default), several assignees, link back to a meeting or a saved link.
 - Assignee by email works before that person has an account. The task is claimed when they sign up with that address.
 - The assignee marks the work done. An owner signs off. Unticking clears the sign-off.
@@ -51,7 +56,6 @@ Workspace sections: Meetings, All tasks, Notes, Chat, People, What changed, File
 
 - **Chat.** One room per group. `@person`, `/task`, `/mom`, `/note` are stored references, not plain text. Viewers may post (`canChat` in `src/lib/scope.ts`). The UI says chat does not ring a phone: there is no push. Polls while the room is open.
 - **Activity.** Writes append an `Event`. The group shows **What changed**. History was not backfilled.
-- **Notes in the group.** Inline composer. A note filed into a group belongs to the group.
 
 Roles and the Private Safe rule are in [access.md](access.md).
 

@@ -1,5 +1,5 @@
 /** Screens a person can hide from Profile. Absent means showing. Records are never deleted. */
-export const HIDEABLE = ['expenses', 'mom', 'projects', 'cards', 'import'] as const;
+export const HIDEABLE = ['expenses', 'mom', 'projects', 'cards', 'import', 'journey'] as const;
 export type HideableFeature = (typeof HIDEABLE)[number];
 
 export const FEATURE_META: Record<HideableFeature, { title: string; desc: string }> = {
@@ -8,6 +8,7 @@ export const FEATURE_META: Record<HideableFeature, { title: string; desc: string
   projects: { title: 'Projects', desc: 'Groups that share work with the people you choose' },
   cards: { title: 'Cards', desc: 'IDs and payment cards, ready to copy' },
   import: { title: 'Import', desc: 'Bring in bookmarks and files' },
+  journey: { title: 'My Journey', desc: 'Replay Timeline on a map and save a Reel' },
 };
 
 export function isHideable(v: unknown): v is HideableFeature {
@@ -36,6 +37,7 @@ export function featureForHref(href: string): HideableFeature | null {
   if (path === '/projects' || path.startsWith('/projects/')) return 'projects';
   if (path === '/cards' || path.startsWith('/cards/')) return 'cards';
   if (path === '/import' || path.startsWith('/import/')) return 'import';
+  if (path === '/journey' || path.startsWith('/journey/')) return 'journey';
   return null;
 }
 

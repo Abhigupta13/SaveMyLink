@@ -20,6 +20,8 @@ Personal and work live in one app on purpose. A work-only tool has a cold start:
 
 Sharing exists only inside a project you chose the members of. That is the answer to "will this leak?"
 
+**My Journey** (`/journey`) is a seasonal hook — replay a Google Timeline export and save a vertical video on the device. It does not change the wedge: meetings still come first, Jarvis still reads meetings and tasks, and journey data never reaches the server. Treat it as discovery, not a second product line.
+
 ## What not to copy
 
 Slack, Linear, Asana, and Jira were the reference for safety (roles, offboarding, history), not for hierarchy. Those tools grow more roles and more approval steps. That growth rebuilds the middle manager this product removes.

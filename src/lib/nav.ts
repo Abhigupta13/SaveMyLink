@@ -1,6 +1,6 @@
 import {
   Link as LinkIcon, StickyNote, CheckSquare, FolderOpen, Mic,
-  Library, CreditCard, Users, Newspaper, Upload, Wallet,
+  Library, CreditCard, Users, Newspaper, Upload, Wallet, MapPin,
 } from 'lucide-react';
 
 /* Screens that carry their own frame and must not be given the app's.
@@ -27,6 +27,7 @@ export const NAV = [
   { href: '/notes', Icon: StickyNote, title: 'Notes', desc: 'Quick thoughts & long notes', hint: 'Yours until you file one under a group; then everyone there can read and edit it. Meeting notes land here too.' },
   { href: '/tasks', Icon: CheckSquare, title: 'Tasks', desc: 'Personal + project tasks with reminders', hint: 'Give a task a due time and the app chases you — a day before, an hour before, then every morning until it is done. Nobody has to.' },
   { href: '/expenses', Icon: Wallet, title: 'Expenses', desc: 'Track spending, investment & waste', hint: 'Log daily expenses, analyze weekly/monthly spending trends, and categorize investments vs wasted money.' },
+  { href: '/journey', Icon: MapPin, title: 'My Journey', desc: 'Replay your Timeline as a Reel', hint: 'Export Google Timeline on this phone, pick a date range, replay trips on a map, and save a vertical video — your raw file never leaves the device.' },
   { href: '/projects', Icon: FolderOpen, title: 'Projects', desc: 'Work grouped into projects', hint: 'A group is the only thing that shares. Put people in it and their tasks, meetings and notes stay in one place — like a WhatsApp group that remembers.' },
   { href: '/mom', Icon: Mic, title: 'MOM', desc: 'Record meetings → summary → tasks', hint: 'Record the meeting and the app writes the minutes, pulls out who does what by when, and turns them into tasks that remind themselves. Nobody writes the minutes, nobody chases.' },
   { href: '/d-locker', Icon: Library, title: 'Digi Locker', railTitle: 'DigiLocker', desc: 'Documents, PDFs & files', hint: 'Contracts, IDs, drawings — private to you, or filed under a group so the team has one copy. Jarvis can read inside a PDF here.' },

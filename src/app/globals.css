@@ -379,6 +379,33 @@ select.category-select {
   cursor: not-allowed;
 }
 
+.btn-secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  padding: 12px 20px;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 700;
+  border: 1px solid var(--border-color);
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent-color);
+  color: var(--accent-text);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+
 /* Dashboard Categories — the row itself is defined ONCE, further down next to
    .category-scroll-area. There used to be a second, older definition here of .category-filter,
    .category-list and .category-filter-btn, which meant every property of that row was resolved by
@@ -1489,11 +1516,16 @@ input:checked + .slider:before {
 .btn-danger {
   background: color-mix(in srgb, var(--danger-color) 10%, transparent);
   color: var(--danger-color);
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-weight: 600;
+  padding: 12px 20px;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 700;
   border: 1px solid color-mix(in srgb, var(--danger-color) 20%, transparent);
   transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .btn-danger:hover {

@@ -56,6 +56,7 @@ export const HOW_IT_WORKS = `HOW THE APP WORKS (the user is asking about the app
 - Groups: whoever creates one is an owner and can add more owners. Members create and edit; a view-only person can read but change nothing. Only the creator can delete a group.
 - Tasks: give one a due time and the phone chases it — a day before, an hour before, at the deadline, then every morning until it is done. The person assigned ticks it off; an owner signs it off.
 - MOM: record a meeting, the app transcribes it, writes the summary, pulls out the action items and offers them as tasks to confirm. Hindi and Hinglish work.
+- My Journey (/journey): export Google Timeline on this phone, pick the file here, replay trips on a map, and save a vertical video. The Timeline file and video never upload to us; map tiles are loaded from third-party providers.
 - Private Safe: a PIN hides private links. It is a lock on the screen, not encryption — say so if asked.
 - Jarvis (you): you answer from what the user has saved, you can create and change tasks, notes, contacts and projects, you can save a link, and you can open a page. You cannot delete anything.
 - Android: install from /download. The share sheet saves a link into the vault from any app.`;

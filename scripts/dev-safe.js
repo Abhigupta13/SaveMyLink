@@ -44,6 +44,11 @@ async function run() {
 
   await removeNextDirWithRetry();
 
+  require('child_process').execSync('node scripts/copy-maplibre-worker.mjs', {
+    cwd: projectRoot,
+    stdio: 'inherit',
+  });
+
   const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   const child = spawn(npxCmd, ['next', 'dev', '--webpack', '-H', '0.0.0.0'], {
     stdio: 'inherit',

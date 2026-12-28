@@ -7,8 +7,8 @@ import { INTRO_STEPS, introProgress } from '@/lib/intro';
 
 describe('hidden features', () => {
   test('only the hideable keys are accepted, in a stable order', () => {
-    expect(normalizeHidden(['projects', 'nope', 'mom', 'mom', 'expenses', 'cards', 'import'])).toEqual([
-      'expenses', 'mom', 'projects', 'cards', 'import',
+    expect(normalizeHidden(['projects', 'nope', 'mom', 'mom', 'expenses', 'cards', 'import', 'journey'])).toEqual([
+      'expenses', 'mom', 'projects', 'cards', 'import', 'journey',
     ]);
     expect(normalizeHidden(undefined)).toEqual([]);
     expect(normalizeHidden('expenses')).toEqual([]);
@@ -25,6 +25,7 @@ describe('hidden features', () => {
     expect(featureForHref('/cards?project=1')).toBe('cards');
     expect(featureForHref('/import')).toBe('import');
     expect(featureForHref('/import/')).toBe('import');
+    expect(featureForHref('/journey')).toBe('journey');
     expect(featureForHref('/links')).toBeNull();
     expect(featureForHref('/')).toBeNull();
     expect(featureForHref('/?jarvis=1')).toBeNull();
@@ -72,6 +73,7 @@ describe('hidden features', () => {
     expect(featureOffError('expenses')).toContain('Expenses');
     expect(featureOffError('cards')).toContain('Cards');
     expect(featureOffError('import')).toContain('Import');
+    expect(featureOffError('journey')).toContain('My Journey');
   });
 
   test('a hidden import drops out of the desktop nav', () => {

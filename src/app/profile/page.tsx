@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { Lock, Unlock, Share2, FileText, BarChart3, BookOpen, Compass, Sparkles, Languages, BellRing, ChevronRight, ChevronDown, Smartphone, MessageSquareText, Wallet, Mic, FolderOpen, CreditCard, Upload } from 'lucide-react';
+import { Lock, Unlock, Share2, FileText, BarChart3, BookOpen, Compass, Sparkles, Languages, BellRing, ChevronRight, ChevronDown, Smartphone, MessageSquareText, Wallet, Mic, FolderOpen, CreditCard, Upload, MapPin } from 'lucide-react';
 import { FEATURE_META, HIDEABLE, type HideableFeature } from '@/lib/features';
 import { getReminderDefault, setReminderDefault } from '@/actions/task';
 import ReminderPicker from '@/components/ReminderPicker';
@@ -26,6 +26,7 @@ const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
   projects: FolderOpen,
   cards: CreditCard,
   import: Upload,
+  journey: MapPin,
 };
 
 /**

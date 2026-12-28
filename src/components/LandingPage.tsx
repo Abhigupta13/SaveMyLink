@@ -228,6 +228,7 @@ const CAPTIONS: Record<(typeof PH_TILES)[number]['href'] | 'jarvis', { title: st
   '/contacts': { title: 'The people you work with', text: 'Who is in which group, and what they can see.' },
   '/digest': { title: 'Your Monday morning', text: 'What you saved this week, what is due next.' },
   '/import': { title: 'Bring in what you have', text: 'Browser bookmarks and files, in one go.' },
+  '/journey': { title: 'Your trips on a map', text: 'Export Timeline on this phone, replay it, save a Reel.' },
   '/search': { title: 'One search, everything', text: 'Links, notes, tasks, meetings and files.' },
   jarvis: { title: 'Ask Jarvis', text: 'Answers out loud, from your own stuff.' },
 };
