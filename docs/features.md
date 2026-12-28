@@ -97,7 +97,7 @@ Floating assistant (`JarvisWidget`) on signed-in screens except auth and the sus
 
 - Sign up, sign in, forgot password (`/auth/*`). Email and password, or Google when configured.
 - Email verification is a 6-digit code, 10 minutes, 5 attempts. It gates **shared** project access, not sign-in and not projects you created. A password reset counts as verification. A later signup that proves the inbox takes over an unverified account at that address.
-- Several signed-in accounts can be parked and switched (`src/actions/accounts.ts`).
+- Several signed-in accounts can be parked and switched (`src/actions/accounts.ts`). Tap your name on Profile to open the account sheet; **Log out** asks for confirmation, switches to another parked account when one exists, or clears the session and opens sign-in when this was the last account on the device.
 - Delete account is on Profile: re-auth, and the PIN if one is set. Content is removed. Name, email, and role are retained 90 days, then purged. If you created a group, it transfers to the oldest co-owner, else the oldest member is promoted, else the group is deleted with a warning.
 
 ## Android shell

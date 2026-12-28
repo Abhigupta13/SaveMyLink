@@ -18,6 +18,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 28 Dec 2026 — Profile **Log out** closes the account sheet before confirm, clears the session via NextAuth when no other account remains, and lands on sign-in. Confirm/toasts render in a document portal for Android touch. Updated `docs/features.md`.
 - 28 Dec 2026 — My Journey video draws the route by distance and holds the destination label until arrival, so cities are not marked before the traveler gets there. Updated `docs/features.md`.
 - 28 Dec 2026 — My Journey 1x/2x/4x/8x speed applies to both replay and the downloaded MP4; the Save Video screen shows how long the clip will be. Updated `docs/features.md`, `docs/tech.md`.
 - 28 Dec 2026 — My Journey uses a From → To date range (default: all dates in the file) for replay and video, no year buttons. IndexedDB schema v4. Updated `docs/features.md`, `docs/tech.md`.

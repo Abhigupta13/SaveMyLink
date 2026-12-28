@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { Check, Plus, LogOut, Users, X, Loader2 } from 'lucide-react';
 import {
   listAccounts, switchAccount, beginAddAccount, removeAccount, signOutActive, signOutAll,
@@ -114,32 +114,63 @@ export default function AccountSwitcher({ open, onOpenChange }: {
    */
   const onLogOut = async () => {
     if (busy) return;
-    const { rows: fresh } = await listAccounts();
+    let fresh: AccountRow[];
+    try {
+      ({ rows: fresh } = await listAccounts());
+    } catch {
+      toast('Could not read accounts on this device', 'error');
+      return;
+    }
     const next = fresh.find(r => !r.active && r.state === 'live');
+    onOpenChange(false);
     const ok = await confirm({
       title: 'Log out?',
       message: next
         ? `Log out of ${user?.email}? You'll switch to ${next.email}, which stays signed in on this device.`
         : 'You can sign back in anytime.',
       confirmLabel: 'Log out',
+      danger: true,
     });
-    if (!ok) return;
+    if (!ok) {
+      onOpenChange(true);
+      return;
+    }
     setBusy(true);
-    await signOutActive();
-    await finishIdentityChange('/');
+    try {
+      const { email } = await signOutActive();
+      // Belt-and-suspenders for Android WebView cookie jars when nothing is left signed in.
+      if (!email) await signOut({ redirect: false });
+      await finishIdentityChange(email ? '/' : '/auth/signin');
+    } catch {
+      toast('Could not log out. Try again.', 'error');
+      setBusy(false);
+      onOpenChange(true);
+    }
   };
 
   const onSignOutAll = async () => {
     if (busy) return;
+    onOpenChange(false);
     const ok = await confirm({
       title: 'Sign out of all accounts?',
       message: 'Every account is removed from this device. You can sign back in anytime.',
       confirmLabel: 'Sign out of all',
+      danger: true,
     });
-    if (!ok) return;
+    if (!ok) {
+      onOpenChange(true);
+      return;
+    }
     setBusy(true);
-    await signOutAll();
-    finishIdentityChange('/');
+    try {
+      await signOutAll();
+      await signOut({ redirect: false });
+      await finishIdentityChange('/auth/signin');
+    } catch {
+      toast('Could not sign out. Try again.', 'error');
+      setBusy(false);
+      onOpenChange(true);
+    }
   };
 
   return (
