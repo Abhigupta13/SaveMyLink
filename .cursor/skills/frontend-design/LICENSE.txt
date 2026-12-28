@@ -1,0 +1,5 @@
+Copyright applies to frontend-design skill content from anthropics/skills.
+Licensed under the Apache License, Version 2.0.
+http://www.apache.org/licenses/LICENSE-2.0
+
+Full license text: https://github.com/anthropics/skills/blob/main/skills/frontend-design/LICENSE.txt
