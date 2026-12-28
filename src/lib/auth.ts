@@ -5,6 +5,7 @@ import { User } from "@/lib/models/User";
 import bcrypt from "bcryptjs";
 import { usableBase } from "@/lib/url";
 import { SUSPENDED_ERROR } from "@/lib/suspension";
+import { upsertGoogleAccountForOAuth } from "@/lib/googleAccount";
 
 const googleEnabled = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
@@ -52,6 +53,19 @@ export const authOptions = {
      * Not shown in any UI: authProviders() only advertises Google, and this is only ever called
      * by NativeAuthListener with a code the person cannot see or type.
      */
+    CredentialsProvider({
+      id: "google-id-token",
+      name: "Google (Android app)",
+      credentials: {
+        idToken: { label: "ID token", type: "text" },
+      },
+      async authorize(credentials) {
+        const { verifyGoogleIdToken } = await import("@/lib/googleIdToken");
+        const { upsertGoogleAccount } = await import("@/lib/googleAccount");
+        const profile = await verifyGoogleIdToken(credentials?.idToken ?? "");
+        return await upsertGoogleAccount(profile);
+      },
+    }),
     CredentialsProvider({
       id: "native-handoff",
       name: "ALL you need app",
@@ -118,26 +132,13 @@ export const authOptions = {
       if (account?.provider !== 'google') return true;
       const email = user.email?.toLowerCase();
       if (!email) return false;
-      try {
-        await connectToDatabase();
-        const existing = await User.findOne({ email });
-        // A deleted account cannot be revived by signing in with Google either.
-        if (existing?.deletedAt) return false;
-        // Returning a URL from this callback redirects instead of erroring, which is the whole
-        // point for a suspension: the person is not doing anything wrong and there is something
-        // for them to read and act on. `false` here would have dumped them on a generic
-        // AccessDenied with no way to ask for the account back.
-        if (existing?.suspendedAt) return '/suspended';
-        // Google has already proven the address. That is the whole job of our own OTP, so a
-        // Google sign-in settles it — including for a password account that predates verification
-        // and is now signing in this way (allowDangerousEmailAccountLinking makes them one row).
-        if (!existing) await User.create({ email, name: user.name, image: user.image, emailVerified: new Date() });
-        else if (!existing.emailVerified) { existing.emailVerified = new Date(); await existing.save(); }
-      } catch (err) {
-        console.error('[google signIn] could not upsert user:', err);
-        return false; // fail loudly rather than creating a session with no account
-      }
-      return true;
+      const outcome = await upsertGoogleAccountForOAuth({
+        email,
+        name: user.name,
+        image: user.image,
+      });
+      if (outcome === '/suspended') return '/suspended';
+      return outcome === true;
     },
     async session({ session, token }: any) {
       if (token) {

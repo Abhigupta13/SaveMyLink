@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `8` / `1.6.1`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `10` / `1.6.3`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.
@@ -18,6 +18,8 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 28 Dec 2026 — Android Google sign-in uses the Play Services account sheet (ID token + `google-id-token`); `server.url` loads the live site so native plugins work (APK `10` / `1.6.3`). Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.
+- 28 Dec 2026 — Android allows navigation to the production host so the local shell can open the live site (APK `9` / `1.6.2`). Updated `docs/tech.md`.
 - 28 Dec 2026 — Profile **Log out** closes the account sheet before confirm, clears the session via NextAuth when no other account remains, and lands on sign-in. Confirm/toasts render in a document portal for Android touch. Updated `docs/features.md`.
 - 28 Dec 2026 — My Journey video draws the route by distance and holds the destination label until arrival, so cities are not marked before the traveler gets there. Updated `docs/features.md`.
 - 28 Dec 2026 — My Journey 1x/2x/4x/8x speed applies to both replay and the downloaded MP4; the Save Video screen shows how long the clip will be. Updated `docs/features.md`, `docs/tech.md`.

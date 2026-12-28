@@ -1,11 +1,12 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * Production APKs load a small local page from `capacitor-web/` first. When the network is up it
- * forwards to the live site; when it is down the user sees a branded offline screen instead of
- * Android’s generic “Web page not available”.
+ * Production APKs load the hosted site directly (`server.url`) so Capacitor native plugins
+ * (Browser, SmsInbox, GoogleSignIn, …) inject on the real origin. A local `capacitor-web/` hop
+ * left plugins as web stubs after `window.location` to Vercel.
  *
- * Tunnel dev still uses `CAP_SERVER_URL` to point the WebView straight at a temporary host.
+ * With no network, MainActivity loads `capacitor-web/index.html?offline=1` (see MainActivity.java).
+ * Tunnel dev uses `CAP_SERVER_URL` to point the WebView at a temporary host.
  *
  * Mirrors CANONICAL_APP_URL in src/lib/url.ts. Deliberately not imported from there: the Capacitor
  * CLI loads this file outside the Next build, where the `@/` path alias does not resolve.
@@ -46,7 +47,10 @@ const config: CapacitorConfig = {
   // plus a 4.8 MB copy of the previous APK — half the download, and a privacy leak in a file
   // anyone could unzip. An empty directory is the whole fix.
   webDir: 'capacitor-web',
-  ...(TUNNEL_URL ? { server: { url: TUNNEL_URL } } : {}),
+  server: {
+    url: TUNNEL_URL || PRODUCTION_URL,
+    allowNavigation: ['allyouneedvault.vercel.app'],
+  },
 };
 
 export default config;

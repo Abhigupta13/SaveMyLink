@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SmsInboxPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
+        registerPlugin(GoogleSignInPlugin.class);
         super.onCreate(savedInstanceState);
 
         Bridge bridge = getBridge();

@@ -2,15 +2,13 @@
 
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
+import { authProviders } from '@/actions/auth';
 import { isNativeApp, startNativeGoogleSignIn } from '@/lib/nativeBridge';
+import { nativeGoogleSignInAvailable, requestNativeGoogleIdToken } from '@/lib/native/googleSignIn';
 
 /**
- * Rendered only when Google credentials are configured (see authProviders()).
- *
- * Inside the Android app this cannot call signIn('google') directly. Google has refused OAuth from
- * embedded WebViews since July 2023, so the WebView got `403: disallowed_useragent` — a Google-branded
- * error page, which reads as "this app is broken" rather than "this browser is not allowed". The
- * native path runs the same flow in a Chrome Custom Tab and hands the session back over a deep link.
+ * Web: NextAuth Google OAuth. Android: Play Services account sheet (ID token), then Custom Tab
+ * fallback for Drive-era handoff if the sheet is unavailable.
  */
 export default function GoogleButton({ label }: { label: string }) {
   const [loading, setLoading] = useState(false);
@@ -20,9 +18,22 @@ export default function GoogleButton({ label }: { label: string }) {
     setLoading(true);
     setError('');
     if (await isNativeApp()) {
-      // signIn('google') inside the WebView sends accounts.google.com to full Chrome via
-      // Capacitor's external browser hand-off, and callbackUrl '/' leaves the person signed in on
-      // the website with no deep link back. Custom Tab or an error — never that fallback.
+      const providers = await authProviders();
+      if (providers.googleClientId && (await nativeGoogleSignInAvailable())) {
+        try {
+          const idToken = await requestNativeGoogleIdToken(providers.googleClientId);
+          const res = await signIn('google-id-token', { idToken, redirect: false, callbackUrl: '/' });
+          if (res?.ok) {
+            window.location.assign('/');
+            return;
+          }
+          setLoading(false);
+          setError(res?.error || 'Google sign-in did not complete. Use email and password, or try again.');
+          return;
+        } catch (err) {
+          console.error('[native google] account sheet failed:', err);
+        }
+      }
       if (await startNativeGoogleSignIn()) return;
       setLoading(false);
       setError('Could not open Google sign-in. Use your email and password, or try again.');
@@ -44,7 +55,7 @@ export default function GoogleButton({ label }: { label: string }) {
           <path fill="#FBBC05" d="M11.6 27.3c-.5-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3v-5.7H4.2C2.8 15.9 2 19.8 2 23s.8 7.1 2.2 10l7.4-5.7z"/>
           <path fill="#EA4335" d="M24 10.6c3.3 0 6.2 1.1 8.5 3.3l6.3-6.3C34.9 4 30 2 24 2 15.3 2 7.8 7.1 4.2 14.3l7.4 5.7C13.3 14.5 18.2 10.6 24 10.6z"/>
         </svg>
-        {loading ? 'Redirecting…' : label}
+        {loading ? 'Signing in…' : label}
       </button>
       <div className="auth-divider"><span>or</span></div>
     </>

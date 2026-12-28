@@ -242,5 +242,10 @@ export async function mailStatus() {
 
 // Which login providers are configured (so the UI only offers what works)
 export async function authProviders() {
-  return { google: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) };
+  const google = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  return {
+    google,
+    /** Web OAuth client id (public). Android native sign-in passes this as serverClientId. */
+    googleClientId: google ? process.env.GOOGLE_CLIENT_ID! : null,
+  };
 }

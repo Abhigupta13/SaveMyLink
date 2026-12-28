@@ -42,12 +42,12 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 8,
-  versionName: '1.6.1',
+  versionCode: 10,
+  versionName: '1.6.3',
   notes: [
+    'Sign in with Google from the account picker on your phone — no Chrome tab for sign-in.',
+    'The app opens your vault directly instead of staying on Opening ALL you need.',
     'Save from SMS — Allow SMS access opens the permission prompt on your phone.',
-    'Open cards, notes, tasks, expenses, links, and Digi Locker names with mobile data off — after you opened them once while online.',
-    'Digi Locker file contents are not on the phone; only names and links. Reconnect to view files or change anything.',
   ],
 };
 

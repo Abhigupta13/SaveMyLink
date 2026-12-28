@@ -53,8 +53,12 @@ sign-in and Drive connect will fail with `redirect_uri_mismatch` on the app and 
 7. Changes can take a few minutes to apply. If sign-in still fails right after saving, wait five
    minutes before concluding anything.
 
-Nothing needs to be added for the app specifically. It uses the same web client — the Custom Tab is
-a real Chrome, so from Google's side it is an ordinary web sign-in.
+For **website** sign-in and Drive, the web client's redirect URIs above are enough.
+
+For **in-app Continue with Google** (Play Services account sheet, APK 1.6.3+), also create an
+**Android** OAuth client: package `com.allyouneed.app`, SHA-1 of `android/keystore/debug.keystore`
+(alias `savemylink`). Full steps and the current fingerprint live in `docs/tech.md`. Drive connect
+still uses a Chrome Custom Tab and the web client.
 
 ## What you need to check — Vercel
 

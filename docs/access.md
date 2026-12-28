@@ -29,7 +29,9 @@ Everything else, including `/admin`, `/admin/docs`, and `/your-data`, requires a
 | --- | --- |
 | Email and password | Always. Passwords are bcrypt hashes |
 | Google | When `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Google accounts count as email-verified |
-| `native-handoff` | Android only, after the Custom Tab. Not a button |
+| Google (Android APK) | **Continue with Google** opens the Play Services account sheet (Credential Manager), not a WebView OAuth page. Server verifies the ID token (`google-id-token` provider). Needs an **Android** OAuth client in Google Cloud for package `com.allyouneed.app` and the APK signing SHA-1 (see [tech.md](tech.md)). Falls back to Custom Tab only if the sheet cannot run |
+| `native-handoff` | Android only, after a Custom Tab (legacy sign-in fallback and post–Drive-consent). Not a button |
+| `google-id-token` | Android native Google sheet only. Not a button |
 
 A `suspendedAt` stamp blocks sign-in and sends the person to `/suspended`.
 
