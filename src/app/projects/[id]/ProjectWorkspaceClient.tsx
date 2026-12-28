@@ -25,6 +25,7 @@ import { isProjectOwner, isProjectCreator, isProjectViewer, canWrite, canChat } 
 import { needsOwner, assigneeEmailOf, assigneeEmailsOf } from '@/lib/taskAccess';
 import AssigneePicker from '@/components/AssigneePicker';
 import ReminderPicker from '@/components/ReminderPicker';
+import QuickAdd, { DueField } from '@/components/QuickAdd';
 import type { ReminderChoice } from '@/lib/reminderRule';
 import { phrase, DEFAULT_DAYS, fromMeeting } from '@/lib/activity';
 import { escapeRegex } from '@/lib/regex';
@@ -1046,21 +1047,29 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
                 what you reach for after reading it.
                 Hidden rather than shown-and-refused — createTask re-checks with writerScope, so
                 leaving it visible would just be a form that fails. */}
-            {canEdit && <form onSubmit={handleCreate} className="quick-add" style={{ marginTop: '16px' }}>
-              <div className="quick-add-main">
-                <input type="text" placeholder={`Add a task to ${project.name}…`} value={title} onChange={e => setTitle(e.target.value)} />
-                <button type="submit" className="btn-primary" disabled={adding || !title.trim()} style={{ padding: '9px 18px', borderRadius: '12px', fontWeight: 800, opacity: title.trim() ? 1 : 0.5 }}>{adding ? 'Adding…' : 'Add'}</button>
-              </div>
-              <div className="quick-add-meta">
-                <input className="field" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} title="Due"
-                  style={{ color: due ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
-                {/* Only once there is a deadline to be reminded of */}
-                {due && <ReminderPicker inline value={remind} onChange={setRemind} />}
-                {/* Tap several and it stays ONE task that any of them can tick. Nobody tapped
-                    means it is yours — the same default the single select had. */}
-                <AssigneePicker options={memberOptions} value={assignee} onChange={setAssignee} myEmail={myEmail} labelOf={nameOf} />
-              </div>
-            </form>}
+            {canEdit && (
+              <QuickAdd
+                kind="task"
+                style={{ marginTop: '16px' }}
+                titleLabel="Task title"
+                placeholder={`Add a task to ${project.name}…`}
+                title={title}
+                onTitleChange={setTitle}
+                onSubmit={handleCreate}
+                submitLabel="Add"
+                submitBusy={adding}
+                submitDisabled={adding}
+                options={(
+                  <>
+                    <DueField value={due} onChange={setDue} />
+                    {due && <ReminderPicker inline value={remind} onChange={setRemind} />}
+                  </>
+                )}
+                optionsExtra={(
+                  <AssigneePicker options={memberOptions} value={assignee} onChange={setAssignee} myEmail={myEmail} labelOf={nameOf} />
+                )}
+              />
+            )}
           </section>
         )}
 
@@ -1093,19 +1102,29 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
                 link with no project in it, landing in Personal, and filing the note away from the
                 work it was about. */}
             {canEdit && (
-              <form onSubmit={handleAddNote} className="quick-add" style={{ display: 'block', marginTop: '16px' }}>
-                <div className="quick-add-main">
-                  <input type="text" placeholder={`Note title — ${project.name}`} value={noteDraft.title}
-                    onChange={e => setNoteDraft(d => ({ ...d, title: e.target.value }))} />
-                  <button type="submit" className="btn-primary" disabled={savingNote || (!noteDraft.title.trim() && !noteDraft.body.trim())}
-                    style={{ padding: '9px 18px', borderRadius: '12px', fontWeight: 800, opacity: (noteDraft.title.trim() || noteDraft.body.trim()) ? 1 : 0.5 }}>
-                    {savingNote ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
-                <textarea className="field" rows={3} placeholder="What happened, what was decided…" value={noteDraft.body}
-                  onChange={e => setNoteDraft(d => ({ ...d, body: e.target.value }))}
-                  style={{ marginTop: '8px', resize: 'vertical', lineHeight: 1.55 }} />
-              </form>
+              <QuickAdd
+                kind="note"
+                style={{ marginTop: '16px' }}
+                titleLabel="Note title"
+                placeholder={`Note title — ${project.name}`}
+                title={noteDraft.title}
+                onTitleChange={next => setNoteDraft(d => ({ ...d, title: next }))}
+                onSubmit={handleAddNote}
+                submitLabel="Save"
+                submitBusy={savingNote}
+                submitDisabled={savingNote}
+                canSubmit={t => !!(t.trim() || noteDraft.body.trim())}
+                body={(
+                  <textarea
+                    className="field"
+                    rows={3}
+                    aria-label="Note body"
+                    placeholder="What happened, what was decided…"
+                    value={noteDraft.body}
+                    onChange={e => setNoteDraft(d => ({ ...d, body: e.target.value }))}
+                  />
+                )}
+              />
             )}
             <Link href={`/notes?project=${projectId}`} className="subtle-link wk-foot">Open the full editor — attachments, pinning →</Link>
           </section>

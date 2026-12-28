@@ -25,6 +25,7 @@ import { formatTime, formatDay } from '@/lib/time';
 import { isProjectOwner, canWrite } from '@/lib/scope';
 import { assigneeEmailsOf } from '@/lib/taskAccess';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
+import QuickAdd, { DueField, QuickAddReadonly } from '@/components/QuickAdd';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 import { useAppOnline } from '@/hooks/useAppOnline';
 
@@ -457,28 +458,30 @@ export default function TasksClient() {
         </div>
       )}
 
-      {online && (
-      <form onSubmit={handleCreate} className="quick-add" data-tour="task-add">
-        <div className="quick-add-main">
-          <input type="text" disabled={!canEdit}
-            placeholder={canEdit ? (activeProject ? `Add a task to ${activeProject.name}…` : 'Add a task…') : `You have view-only access to ${activeProject?.name}`}
-            value={title} onChange={e => setTitle(e.target.value)} />
-          <button type="submit" className="btn-primary" disabled={!title.trim()} style={{ padding: '9px 18px', borderRadius: '12px', fontWeight: 800, opacity: title.trim() ? 1 : 0.5 }}>Add</button>
-        </div>
-        <div className="quick-add-meta">
-          <input className="field" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} title="Due" style={{ color: due ? 'var(--text-primary)' : 'var(--text-tertiary)' }} />
-          {/* Only once there is a deadline to be reminded of. It appears where the eye already
-              is, immediately after setting the date. */}
-          {due && <ReminderPicker inline value={remind} onChange={setRemind} />}
-          {/* Nobody tapped means it is yours, which is what adding a task to your own group
-              usually means — the same default the single-select had. */}
-          {activeProject && <AssigneePicker options={memberOptions} value={assignee} onChange={setAssignee} myEmail={myEmail} />}
-          {/* No group branch here on purpose: inside a group the scope is the page, already named
-              in the title and the placeholder, and a permanent "this cannot be private" line under
-              every group's quick-add is noise. The switch is simply not on offer there. */}
-          {!activeProject && <PrivateToggle compact value={newPrivate} onChange={setNewPrivate} />}
-        </div>
-      </form>
+      {online && !canEdit && activeProject && (
+        <QuickAddReadonly message={`You have view-only access to ${activeProject.name}.`} />
+      )}
+      {online && canEdit && (
+        <QuickAdd
+          kind="task"
+          data-tour="task-add"
+          titleLabel="Task title"
+          placeholder={activeProject ? `Add a task to ${activeProject.name}…` : 'Add a task…'}
+          title={title}
+          onTitleChange={setTitle}
+          onSubmit={handleCreate}
+          submitLabel="Add"
+          options={(
+            <>
+              <DueField value={due} onChange={setDue} />
+              {due && <ReminderPicker inline value={remind} onChange={setRemind} />}
+              {!activeProject && <PrivateToggle compact value={newPrivate} onChange={setNewPrivate} />}
+            </>
+          )}
+          optionsExtra={activeProject ? (
+            <AssigneePicker options={memberOptions} value={assignee} onChange={setAssignee} myEmail={myEmail} />
+          ) : undefined}
+        />
       )}
 
       {loading && tasks.length === 0 ? (

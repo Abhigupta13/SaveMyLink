@@ -94,20 +94,33 @@ export function PrivateToggle({ value, onChange, groupName, compact }: {
     );
   }
 
+  if (compact) {
+    return (
+      <button
+        type="button"
+        className={`quick-add-chip ${value ? 'on' : ''}`}
+        aria-pressed={value}
+        aria-label={value ? 'Private — kept in the Private Safe' : 'Not private — sits in your normal list'}
+        onClick={() => onChange(!value)}
+      >
+        {value ? <Lock size={14} aria-hidden="true" /> : <Unlock size={14} aria-hidden="true" />}
+        Private
+      </button>
+    );
+  }
+
   return (
     <label className={`private-toggle ${value ? 'on' : ''}`}>
       <span className="safe-icon sm" aria-hidden="true">{value ? <Lock size={15} /> : <Unlock size={15} />}</span>
       <span className="private-toggle-text">
         <span className="private-toggle-title">Private</span>
-        {!compact && (
-          <span className="field-hint">
-            {value
-              ? (hasPin
-                ? 'Kept in the Private Safe — visible only while the safe is open.'
-                : 'Kept in the Private Safe — you pick a PIN the first time you open it.')
-              : 'Sits in your normal list.'}
-          </span>
-        )}
+        <span className="field-hint">
+          {value
+            ? (hasPin
+              ? 'Kept in the Private Safe — visible only while the safe is open.'
+              : 'Kept in the Private Safe — you pick a PIN the first time you open it.')
+            : 'Sits in your normal list.'}
+        </span>
       </span>
       <span className="switch">
         <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} />

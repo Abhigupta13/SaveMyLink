@@ -41,7 +41,7 @@ Engineering rule from `DECISION.md`: do not regress this loop. Changes near `src
 
 `/tasks`, and the task list inside a project.
 
-- Add a task: title, optional due date, optional reminder, optional assignee. View-only members see a short notice instead of the form.
+- **Add task** uses the shared quick-add composer (`src/components/QuickAdd.tsx`): a checkbox-style row like the list, an optional **Due date** chip that opens `datetime-local`, reminder inline after a date is set, assignees on their own line in a group, and a **Private** chip on personal tasks. View-only members see a short notice instead of the form.
 - Due date, reminder schedule (default about 85% of the way to the due date; overridable per task and as a profile default), several assignees, link back to a meeting or a saved link.
 - Assignee by email works before that person has an account. The task is claimed when they sign up with that address.
 - The assignee marks the work done. An owner signs off. Unticking clears the sign-off.
@@ -56,6 +56,7 @@ Workspace sections: Meetings, All tasks, Notes, Chat, People, What changed, File
 
 - **Chat.** One room per group. `@person`, `/task`, `/mom`, `/note` are stored references, not plain text. Viewers may post (`canChat` in `src/lib/scope.ts`). The UI says chat does not ring a phone: there is no push. Polls while the room is open.
 - **Activity.** Writes append an `Event`. The group shows **What changed**. History was not backfilled.
+- **New group** on `/projects` and **notes in the group** use the same quick-add shell (folder or sticky-note lead, title, optional body, footer actions).
 
 Roles and the Private Safe rule are in [access.md](access.md).
 

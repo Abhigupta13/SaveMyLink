@@ -184,7 +184,8 @@ input:focus, select:focus, textarea:focus {
 .search-input:focus,
 .search-bar input:focus,
 .picker-search input:focus,
-.quick-add-main input[type="text"]:focus {
+.quick-add-main input[type="text"]:focus,
+.quick-add-title:focus {
   border-color: transparent;
   box-shadow: none;
 }
@@ -404,7 +405,6 @@ select.category-select {
   opacity: 0.55;
   cursor: not-allowed;
 }
-
 
 /* Dashboard Categories — the row itself is defined ONCE, further down next to
    .category-scroll-area. There used to be a second, older definition here of .category-filter,
@@ -2348,15 +2348,139 @@ body {
 .segment.on { background: var(--segment-on-bg); color: var(--accent-text); box-shadow: var(--card-shadow); }
 .segment:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
 
-/* ---------- Tasks ---------- */
-.quick-add { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 18px; padding: 10px; margin-bottom: 24px; transition: var(--transition); }
-.quick-add:focus-within { border-color: var(--accent-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 12%, transparent); }
-.quick-add-main { display: flex; align-items: center; gap: 8px; }
-/* min-width:0 — without it the input's intrinsic width wins and shoves Add past the card edge */
-.quick-add-main input[type="text"] { flex: 1; min-width: 0; padding: 10px 12px; border: none; background: transparent; color: var(--text-primary); outline: none; font-size: 1rem; font-weight: 600; }
-.quick-add-main .btn-primary { flex-shrink: 0; white-space: nowrap; }
-.quick-add-meta { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 4px 0; }
-.quick-add-meta .field { width: auto; flex: 1 1 160px; padding: 8px 12px; font-size: 0.8rem; }
+/* ---------- Quick-add composer (components/QuickAdd.tsx) ---------- */
+.quick-add {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin-bottom: 24px;
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.quick-add:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 12%, transparent);
+}
+.quick-add-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.quick-add-lead { flex-shrink: 0; margin-top: 1px; }
+.quick-add-lead.task-check { pointer-events: none; cursor: default; }
+.quick-add-lead-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-tertiary);
+}
+.quick-add-title {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  outline: none;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.quick-add-title::placeholder { color: var(--text-tertiary); font-weight: 500; }
+.quick-add-title:focus { border-color: transparent; box-shadow: none; }
+.quick-add-body { margin-top: 10px; padding-left: 34px; }
+.quick-add-body .field {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  background: var(--bg-tertiary);
+  resize: vertical;
+}
+.quick-add-extra { margin-top: 10px; padding-left: 34px; }
+.quick-add-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-left: 34px;
+}
+.quick-add-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.quick-add-submit {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 9px 18px;
+  border-radius: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.quick-add-submit--inline { min-height: 40px; margin-top: -2px; }
+.quick-add-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+.quick-add-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.quick-add-chip:hover { border-color: var(--accent-color); color: var(--text-primary); }
+.quick-add-chip:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.quick-add-chip.on {
+  border-color: color-mix(in srgb, var(--accent-color) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.quick-add-due {
+  width: auto;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+}
+.quick-add-options .field {
+  width: auto;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+}
+.quick-add-readonly {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+/* Legacy hook: pickers still use pick-row inside quick-add */
+.quick-add-extra .pick-row,
+.quick-add-options .pick-row { flex: 1 1 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .quick-add, .quick-add-chip { transition: none; }
+}
 .task-group { margin-bottom: 22px; }
 .task-group-label { display: flex; align-items: center; gap: 8px; font-size: 0.7rem; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.08em; margin: 0 4px 8px; }
 .task-group-label .count { background: var(--bg-tertiary); color: var(--text-secondary); border-radius: 999px; padding: 1px 8px; font-size: 0.68rem; }
@@ -2380,7 +2504,6 @@ body {
 /* AssigneePicker — tap targets, not a native multi-select. A `<select multiple>` needs a
    long-press or a ctrl-click to add a second name, which is a gesture a thumb does not have. */
 .pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.quick-add-meta .pick-row { flex: 1 1 100%; }   /* its own line under the date, not squeezed beside it */
 .pick { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border-radius: 12px;
   border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-secondary);
   font-size: 0.82rem; font-weight: 700; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3160,7 +3283,6 @@ body:has(> * .auth-shell), body:has(> * .landing) { padding-bottom: 0; }
   font-size: 0.75rem; font-weight: 600; line-height: 1.45;
 }
 .private-note svg { flex-shrink: 0; }
-.quick-add-meta .private-toggle { flex: 1 1 100%; }   /* its own line, like the assignee row */
 
 /* ---------- Projects: grid + one-page workspace ---------- */
 .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }

@@ -5,13 +5,14 @@ import { hintFor } from '@/lib/nav';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Plus, Users, CheckSquare, Mic, FolderOpen } from 'lucide-react';
+import { Users, CheckSquare, Mic, FolderOpen } from 'lucide-react';
 import { listProjects, createProject, getProjectStats } from '@/actions/project';
 import { useUser } from '@/components/UserContext';
 import FeatureOff from '@/components/FeatureOff';
 import { useFeedback } from '@/components/ui/Feedback';
 import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
+import QuickAdd from '@/components/QuickAdd';
 
 export default function ProjectsPage() {
   const { toast } = useFeedback();
@@ -78,15 +79,18 @@ export default function ProjectsPage() {
         <p className="page-subtitle">{projects.length ? `${projects.length} group${projects.length > 1 ? 's' : ''}` : 'Everything for one piece of work, and everyone on it, in one place'}</p>
       </header>
 
-      <form onSubmit={handleCreate} className="quick-add" data-tour="project-add">
-        <div className="quick-add-main">
-          <input type="text" placeholder="New project…" value={name} onChange={e => setName(e.target.value)} />
-          <button type="submit" className="btn-primary" disabled={!name.trim() || creating}
-            style={{ padding: '9px 18px', borderRadius: '12px', fontWeight: 800, opacity: name.trim() ? 1 : 0.5, display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Plus size={15} /> Create
-          </button>
-        </div>
-      </form>
+      <QuickAdd
+        kind="project"
+        data-tour="project-add"
+        titleLabel="Project name"
+        placeholder="New project…"
+        title={name}
+        onTitleChange={setName}
+        onSubmit={handleCreate}
+        submitLabel="Create"
+        submitBusy={creating}
+        submitDisabled={creating}
+      />
 
       {loading ? (
         <Loading label="Loading your projects" />
