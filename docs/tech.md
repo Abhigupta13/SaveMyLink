@@ -180,7 +180,7 @@ No `.env.example`. Set these on the host. Do not commit values.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mail |
 | `DRIVE_FOLDER_NAME` | Root folder name in Drive |
 | `FEEDBACK_DRIVE_EMAIL` | Which admin Drive stores screenshots |
-| `CAP_SERVER_URL` | Optional https tunnel for a dev WebView |
+| `CAP_SERVER_URL` | Optional dev WebView address: an https tunnel, or `http://localhost:3000` over USB |
 | `NEXT_DIST_DIR` | Alternate Next output directory |
 
 `S3_BUCKET` and the `AWS_*` names in `README.md` are unused.
@@ -189,7 +189,7 @@ Google Cloud redirect URIs that must exist: `/api/auth/callback/google` and `/ap
 
 ## Android
 
-`capacitor.config.ts` sets `server.url` to the production origin so Capacitor plugins inject on the live site. Offline cold start: `MainActivity` loads bundled `capacitor-web/index.html?offline=1`. `CAP_SERVER_URL` (https only) overrides it for a tunnel. Deep link scheme: `com.allyouneed.app://`.
+`capacitor.config.ts` sets `server.url` to the production origin so Capacitor plugins inject on the live site. Offline cold start: `MainActivity` loads bundled `capacitor-web/index.html?offline=1`. `CAP_SERVER_URL` overrides the origin for device testing: https for a tunnel, or `http://localhost` for a USB phone through `adb reverse` (the only case that enables cleartext). The `run-android-usb` skill builds and installs the USB version, then syncs back to production. Deep link scheme: `com.allyouneed.app://`.
 
 Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `GoogleSignIn` (`GoogleSignInPlugin`, Credential Manager) returns a Google ID token for `GOOGLE_CLIENT_ID` as server client id; TS in `src/lib/native/googleSignIn.ts`; server `verifyGoogleIdToken` + NextAuth `google-id-token`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Saved SMS in Mongo: model `src/lib/models/SavedSms.ts`, actions `src/actions/savedSms.ts`, stable dedupe `src/lib/smsSourceKey.ts`, inbox UI `src/app/sms-inbox/page.tsx`. In-app `AppUpdate` (`AppUpdatePlugin` + `ApkInstaller`) downloads `public/app-debug.apk` from the production host only and launches the system installer; `REQUEST_INSTALL_PACKAGES` in the manifest; bridge in `src/lib/native/appUpdate.ts` and `UpdateBanner.tsx`. Drive consent still uses `@capacitor/browser` Custom Tab + `native-handoff` / handoff token. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
 

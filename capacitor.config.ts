@@ -31,8 +31,12 @@ if (EPHEMERAL.test(PRODUCTION_URL)) {
   );
 }
 
-if (TUNNEL_URL && !TUNNEL_URL.startsWith('https://')) {
-  throw new Error(`capacitor.config.ts: CAP_SERVER_URL must be https, got "${TUNNEL_URL}" — the mic dies without a secure context.`);
+// The one http address allowed: the phone's own localhost, forwarded to this PC by `adb reverse`.
+// Browsers treat localhost as a secure context, so the mic still works. See the run-android-usb skill.
+const USB_DEV = /^http:\/\/localhost(:\d+)?\/?$/.test(TUNNEL_URL);
+
+if (TUNNEL_URL && !USB_DEV && !TUNNEL_URL.startsWith('https://')) {
+  throw new Error(`capacitor.config.ts: CAP_SERVER_URL must be https (or http://localhost over USB), got "${TUNNEL_URL}" — the mic dies without a secure context.`);
 }
 
 const config: CapacitorConfig = {
@@ -50,6 +54,8 @@ const config: CapacitorConfig = {
   server: {
     url: TUNNEL_URL || PRODUCTION_URL,
     allowNavigation: ['allyouneedvault.vercel.app'],
+    // Android blocks plain http by default. Only the USB dev build may use it.
+    ...(USB_DEV ? { cleartext: true } : {}),
   },
 };
 
