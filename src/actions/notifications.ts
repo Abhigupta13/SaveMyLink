@@ -104,7 +104,7 @@ export async function getNotifications() {
           projectName: nameOf.get(String(m.projectId)) || 'a group',
           at: at.toISOString(),
           unread: isNew(at),
-          href: `/projects/${String(m.projectId)}`,
+          href: `/projects/${String(m.projectId)}?section=chat`,
         };
       }),
       ...events.map(e => {
@@ -120,7 +120,7 @@ export async function getNotifications() {
           projectName: nameOf.get(String(e.projectId)) || 'a group',
           at: at.toISOString(),
           unread: isNew(at),
-          href: `/projects/${String(e.projectId)}`,
+          href: `/projects/${String(e.projectId)}?section=activity`,
         };
       }),
     ]

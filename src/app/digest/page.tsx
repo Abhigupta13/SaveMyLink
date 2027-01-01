@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { weeklyDigest } from '@/lib/digest';
 import { safeZone, TZ_COOKIE } from '@/lib/time';
 import { NeedsAttention, SavedThisWeek } from '@/components/DigestSections';
+import PageHeader from '@/components/ui/PageHeader';
 
 export default async function DigestPage() {
   const session = await getServerSession(authOptions);
@@ -19,8 +20,7 @@ export default async function DigestPage() {
 
   return (
     <div className="container" style={{ padding: '24px 16px 120px' }}>
-      <h1 className="dg-title">Weekly digest</h1>
-      <p className="dg-lede">Saved this week · due in the next 7 days</p>
+      <PageHeader title="Weekly digest" count={`${links.length} saved · ${tasks.length} due`} />
 
       <NeedsAttention tasks={tasks} timeZone={timeZone} />
       <SavedThisWeek links={links} />

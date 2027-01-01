@@ -242,7 +242,7 @@ function analyticsFromLedgerRows(expenses: { amount?: number; flow?: ExpenseFlow
 }
 
 /** One DB round-trip for the personal ledger page (list + analytics for a period). */
-export async function getExpensesLedger(period: ExpensePeriod = 'month') {
+export async function getExpensesLedger(period: ExpensePeriod = 'month', skip = 0) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
@@ -259,13 +259,15 @@ export async function getExpensesLedger(period: ExpensePeriod = 'month') {
     const startDate = periodStartDate(period);
     if (startDate) query.date = { $gte: startDate };
 
-    const expenses = await Expense.find(query).sort({ date: -1, createdAt: -1 }).limit(500).lean();
+    const cap = period === 'all' ? 120 : 500;
+    const expenses = await Expense.find(query).sort({ date: -1, createdAt: -1 }).skip(skip).limit(cap).lean();
     const analytics = analyticsFromLedgerRows(expenses, period);
 
     return {
       success: true,
       expenses: JSON.parse(JSON.stringify(expenses)),
       analytics,
+      hasMore: period === 'all' && expenses.length === cap,
     };
   } catch (error) {
     console.error('Failed to get expense ledger:', error);

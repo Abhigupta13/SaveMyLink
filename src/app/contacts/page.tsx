@@ -10,6 +10,10 @@ import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
 import { useUser } from '@/components/UserContext';
 import { SafeBanner, SafeEmpty, PrivateToggle } from '@/components/PrivateSafe';
+import PageHeader from '@/components/ui/PageHeader';
+import ListSearchBar from '@/components/ui/ListSearchBar';
+import Sheet from '@/components/ui/Sheet';
+import { useOpenById } from '@/hooks/useOpenById';
 
 const EMPTY: ContactInput = { name: '', phone: '', email: '', company: '', note: '', isPrivate: false };
 const digits = (s?: string) => (s || '').replace(/\D/g, '');
@@ -52,12 +56,18 @@ export default function ContactsPage() {
   const startAdd = (prefill: Partial<ContactInput> = {}) => { setEditingId(null); setForm({ ...EMPTY, isPrivate: privateSafe, ...prefill }); };
   const startEdit = (c: any) => { setEditingId(c._id); setForm({ name: c.name, phone: c.phone || '', email: c.email || '', company: c.company || '', note: c.note || '', isPrivate: !!c.isPrivate }); };
 
+  useOpenById(!loading, (id) => {
+    const c = contacts.find((x) => x._id === id);
+    if (c) startEdit(c);
+  });
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form) return;
     const name = form.name;
     const res = editingId ? await updateContact(editingId, form) : await createContact(form);
     if (!res.success) return toast(res.error || 'Something went wrong', 'error');
+    toast(editingId ? 'Saved' : 'Added', 'success');
     setForm(null); setEditingId(null);
     if (res.inviteAvailable) setInvitee({ email: res.inviteAvailable, name });
     load();
@@ -93,47 +103,42 @@ export default function ContactsPage() {
 
   return (
     <div className="container" style={{ padding: '24px 16px 120px' }}>
-      <header style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '20px', gap: '12px' }}>
-        <div>
-          <h1 className="page-title">Contacts</h1>
-          <p className="page-subtitle">
-            {contacts.length} {contacts.length === 1 ? 'person' : 'people'}
-            {shared ? ` · ${shared} on your projects` : ''}
-          </p>
-        </div>
-        {!form && (
-          <button className="btn-primary" onClick={() => startAdd()} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '12px', fontWeight: 800 }}>
+      <PageHeader
+        title="Contacts"
+        count={
+          contacts.length
+            ? `${contacts.length} ${contacts.length === 1 ? 'person' : 'people'}${shared ? ` · ${shared} on projects` : ''}`
+            : undefined
+        }
+        trailing={!form ? (
+          <button type="button" className="btn-primary" onClick={() => startAdd()} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px', borderRadius: '12px', fontWeight: 800 }}>
             <Plus size={18} /> Add
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       {/* Contacts are always personal, so the safe swaps the whole list — the banner is not
           conditional on a scope here the way it is on Notes and Tasks. */}
       <SafeBanner noun="people" />
 
-      {form && (
-        <form onSubmit={save} className="card" style={{ marginBottom: '20px', display: 'grid', gap: '10px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontWeight: 800 }}>{editingId ? 'Edit contact' : 'New contact'}</span>
-            <button type="button" className="icon-btn" onClick={() => { setForm(null); setEditingId(null); }}><X size={16} /></button>
-          </div>
-          <input className="field" placeholder="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required autoFocus />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <input className="field" placeholder="Phone" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-            <input className="field" placeholder="Email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
-          </div>
-          <input className="field" placeholder="Company / role" value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} />
-          <input className="field" placeholder="Note" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
-          {/* A contact never carries a projectId, so there is no group branch to hide behind —
-              the switch here is always the answer. */}
-          <PrivateToggle value={!!form.isPrivate} onChange={next => setForm({ ...form, isPrivate: next })} />
-          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-            {editingId && <button type="button" className="icon-btn danger" onClick={remove} title="Delete"><Trash2 size={16} /></button>}
-            <button type="submit" className="btn-primary" style={{ padding: '10px 22px', borderRadius: '12px', fontWeight: 800 }}>Save</button>
-          </div>
-        </form>
-      )}
+      <Sheet open={!!form} onClose={() => { setForm(null); setEditingId(null); }} title={editingId ? 'Edit contact' : 'New contact'}>
+        {form && (
+          <form onSubmit={save} style={{ display: 'grid', gap: '10px', padding: '0 16px 16px' }}>
+            <input className="field" placeholder="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required autoFocus />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <input className="field" placeholder="Phone" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
+              <input className="field" placeholder="Email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <input className="field" placeholder="Company / role" value={form.company} onChange={e => setForm({ ...form, company: e.target.value })} />
+            <input className="field" placeholder="Note" value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
+            <PrivateToggle value={!!form.isPrivate} onChange={next => setForm({ ...form, isPrivate: next })} />
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              {editingId && <button type="button" className="icon-btn danger" onClick={remove} title="Delete"><Trash2 size={16} /></button>}
+              <button type="submit" className="btn-primary" style={{ padding: '10px 22px', borderRadius: '12px', fontWeight: 800 }}>Save</button>
+            </div>
+          </form>
+        )}
+      </Sheet>
 
       {invitee && (
         <div className="card" style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px', padding: '14px' }}>
@@ -153,8 +158,8 @@ export default function ContactsPage() {
         </div>
       )}
 
-      {contacts.length > 5 && (
-        <input className="field" placeholder="Search contacts…" value={q} onChange={e => setQ(e.target.value)} style={{ marginBottom: '16px' }} />
+      {(contacts.length > 0 || q) && (
+        <ListSearchBar value={q} onChange={setQ} placeholder="Search contacts" />
       )}
 
       {loading ? (
@@ -168,8 +173,7 @@ export default function ContactsPage() {
             privateSafe && !q ? <SafeEmpty noun="people" /> : (
               <div className="empty-state">
                 <p style={{ fontWeight: 700 }}>No contacts yet.</p>
-                <p className="empty-hint">{hintFor('/contacts')}</p>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Add people you call, message, or work with.</p>
+                <button type="button" className="btn-primary" onClick={() => startAdd()} style={{ marginTop: 12, padding: '10px 18px', borderRadius: 12, fontWeight: 800 }}>Add</button>
               </div>
             )
           )}

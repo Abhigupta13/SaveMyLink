@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getLinksPageData } from '@/actions/link';
-import { hintFor } from '@/lib/nav';
 import CategoryFilter from '@/components/CategoryFilter';
 import LinksDisplay from '@/components/LinksDisplay';
 import { SafeBanner, SafeEmpty } from '@/components/PrivateSafe';
@@ -14,6 +13,9 @@ import { runStaleQuery } from '@/lib/runStaleQuery';
 import Loading from '@/components/ui/Loading';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
+import PageHeader from '@/components/ui/PageHeader';
+import ListSearchBar from '@/components/ui/ListSearchBar';
+import { useOpenById } from '@/hooks/useOpenById';
 
 export default function LinksClient() {
   const searchParams = useSearchParams();
@@ -25,7 +27,8 @@ export default function LinksClient() {
     const c = searchParams.get('category');
     return c && c !== 'all' ? c : undefined;
   });
-  const [search, setSearch] = useState(() => searchParams.get('search') || undefined);
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [page, setPage] = useState(() => Number(searchParams.get('page')) || 1);
 
   const [links, setLinks] = useState<any[]>([]);
@@ -41,12 +44,13 @@ export default function LinksClient() {
     queueMicrotask(() => {
       const c = searchParams.get('category');
       setCategoryId(c && c !== 'all' ? c : undefined);
-      setSearch(searchParams.get('search') || undefined);
+      setSearch(searchParams.get('search') || '');
       setPage(Number(searchParams.get('page')) || 1);
     });
   }, [searchParams]);
 
-  const cacheKey = `${categoryId || 'all'}:${search || ''}:${page}:${privateSafe ? '1' : '0'}:${columns}`;
+  const searchQ = search.trim() || undefined;
+  const cacheKey = `${categoryId || 'all'}:${searchQ || ''}:${page}:${privateSafe ? '1' : '0'}:${columns}`;
 
   const load = useCallback(async (force?: boolean) => {
     await runStaleQuery({
@@ -55,7 +59,7 @@ export default function LinksClient() {
       force,
       ui: { setLoading, setRefreshing, setFailed },
       fetch: async () => {
-        const res = await getLinksPageData(categoryId, page, limit, search, privateSafe);
+        const res = await getLinksPageData(categoryId, page, limit, searchQ, privateSafe);
         if (!res.success) throw new Error(res.error || 'Failed');
         return {
           links: res.links,
@@ -83,7 +87,14 @@ export default function LinksClient() {
         };
       },
     });
-  }, [cacheKey, categoryId, page, limit, search, privateSafe, persist, durableRead]);
+  }, [cacheKey, categoryId, page, limit, searchQ, privateSafe, persist, durableRead]);
+
+  const reload = useCallback(() => {
+    invalidateLinksCache();
+    void load(true);
+  }, [load]);
+
+  useOpenById(!loading, (id) => setOpenId(id), { clearAfter: true });
 
   useEffect(() => {
     load();
@@ -103,6 +114,8 @@ export default function LinksClient() {
 
   return (
     <main className="container links-page-container">
+      <PageHeader title="Links" count={totalCount ? `${totalCount} saved` : undefined} />
+      <ListSearchBar value={search} onChange={setSearch} placeholder="Filter saved links" />
       {refreshing && !loading && (
         <p style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: 8 }} aria-live="polite">
           Syncing links…
@@ -112,6 +125,7 @@ export default function LinksClient() {
         categories={categories}
         activeCategoryId={categoryId}
         onCategoryChange={onCategoryChange}
+        onCategoriesChanged={reload}
       />
 
       <OfflineSavedBanner />
@@ -128,22 +142,27 @@ export default function LinksClient() {
         </div>
       ) : links.length > 0 ? (
         <LinksDisplay
-          key={`${categoryId || 'all'}-${search || ''}-${privateSafe}-${columns}`}
-          links={links}
+          key={`${categoryId || 'all'}-${searchQ || ''}-${privateSafe}-${columns}`}
+          links={links.filter(l => {
+            const q = search.trim().toLowerCase();
+            if (!q) return true;
+            return (l.title || '').toLowerCase().includes(q) || (l.url || '').toLowerCase().includes(q);
+          })}
           categories={categories}
           totalCount={totalCount}
           categoryId={categoryId}
-          search={search}
+          search={searchQ}
           privateSafe={privateSafe}
+          highlightId={openId}
+          onMutated={reload}
         />
-      ) : privateSafe && !search ? (
+      ) : privateSafe && !search.trim() ? (
         <SafeEmpty noun="links" />
       ) : (
         <div className="empty-state" style={{ marginTop: '24px' }}>
           <p style={{ fontWeight: 800, marginBottom: '4px' }}>{search ? 'No matches' : categoryId ? 'Nothing in this category yet' : 'Nothing saved yet'}</p>
-          {!search && !categoryId && <p className="empty-hint">{hintFor('/links')}</p>}
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {search ? 'Try a different search.' : 'Tap the + button (bottom right) to save a link or note.'}
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 8 }}>
+            {search.trim() ? 'Try a different filter.' : 'Tap + to save a link.'}
           </p>
         </div>
       )}

@@ -5,8 +5,8 @@ import { hintFor } from '@/lib/nav';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Users, CheckSquare, Mic, FolderOpen } from 'lucide-react';
-import { listProjects, createProject, getProjectStats } from '@/actions/project';
+import { Users, CheckSquare, Mic, FolderOpen, MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { listProjects, createProject, getProjectStats, deleteProject, renameProject } from '@/actions/project';
 import { useUser } from '@/components/UserContext';
 import FeatureOff from '@/components/FeatureOff';
 import { useFeedback } from '@/components/ui/Feedback';
@@ -16,7 +16,8 @@ import QuickAdd from '@/components/QuickAdd';
 
 export default function ProjectsPage() {
   const { toast } = useFeedback();
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const { confirm } = useFeedback();
   const { isFeatureOff } = useUser();
   const projectsOff = isFeatureOff('projects');
   const router = useRouter();
@@ -27,6 +28,8 @@ export default function ProjectsPage() {
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const myId = (session?.user as { id?: string } | undefined)?.id;
 
   const load = useCallback(async () => {
     // listProjects, not getProjects: this grid draws a name and three counts, and the full
@@ -76,7 +79,9 @@ export default function ProjectsPage() {
         {/* "Project groups" says what it is — people plus their work, not a list of projects.
             The nav stays the short "Projects": a rail label has no room to explain itself. */}
         <h1 className="page-title">Project groups</h1>
-        <p className="page-subtitle">{projects.length ? `${projects.length} group${projects.length > 1 ? 's' : ''}` : 'Everything for one piece of work, and everyone on it, in one place'}</p>
+        {projects.length > 0 && (
+          <p className="page-subtitle">{projects.length} group{projects.length > 1 ? 's' : ''}</p>
+        )}
       </header>
 
       <QuickAdd
@@ -107,18 +112,48 @@ export default function ProjectsPage() {
           {projects.map(p => {
             const s = stats[p._id] || { open: 0, done: 0, moms: 0 };
             const people = new Set([p.ownerId?.email, ...(p.memberEmails || []), ...(p.viewerEmails || [])].filter(Boolean)).size;
+            const ownerId = p.ownerId?._id || p.ownerId;
+            const canManage = myId && ownerId && String(ownerId) === String(myId);
             return (
-              <Link key={p._id} href={`/projects/${p._id}`} className="project-card">
-                <div className="project-card-icon"><FolderOpen size={18} /></div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="project-card-name">{p.name}</div>
-                  <div className="project-card-meta">
-                    <span><CheckSquare size={12} /> {s.open} open</span>
-                    <span><Mic size={12} /> {s.moms}</span>
-                    <span><Users size={12} /> {people}</span>
+              <div key={p._id} className="project-card" style={{ position: 'relative' }}>
+                <Link href={`/projects/${p._id}`} style={{ display: 'flex', flex: 1, minWidth: 0, gap: 12, alignItems: 'flex-start', textDecoration: 'none', color: 'inherit' }}>
+                  <div className="project-card-icon"><FolderOpen size={18} /></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="project-card-name">{p.name}</div>
+                    <div className="project-card-meta">
+                      <span><CheckSquare size={12} /> {s.open} open</span>
+                      <span><Mic size={12} /> {s.moms}</span>
+                      <span><Users size={12} /> {people}</span>
+                    </div>
                   </div>
-                </div>
-              </Link>
+                </Link>
+                {canManage && (
+                  <>
+                    <button type="button" className="icon-btn" aria-label="Project options" onClick={() => setMenuId(menuId === p._id ? null : p._id)}>
+                      <MoreVertical size={16} />
+                    </button>
+                    {menuId === p._id && (
+                      <div className="row-menu" style={{ position: 'absolute', right: 8, top: 40, zIndex: 5 }}>
+                        <button type="button" role="menuitem" onClick={async () => {
+                          const next = window.prompt('Rename project', p.name);
+                          if (!next?.trim() || next.trim() === p.name) { setMenuId(null); return; }
+                          const res = await renameProject(p._id, next.trim());
+                          setMenuId(null);
+                          if (res.success) load();
+                          else toast(res.error || 'Could not rename', 'error');
+                        }}><Pencil size={16} /> Rename</button>
+                        <button type="button" role="menuitem" className="danger" onClick={async () => {
+                          if (!(await confirm({ title: 'Delete this project?', danger: true, confirmLabel: 'Delete' }))) return;
+                          const res = await deleteProject(p._id);
+                          setMenuId(null);
+                          if (res.success) load();
+                          else toast(res.error || 'Could not delete', 'error');
+                        }}><Trash2 size={16} /> Delete</button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             );
           })}
         </div>

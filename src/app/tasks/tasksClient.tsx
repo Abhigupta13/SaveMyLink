@@ -26,8 +26,11 @@ import { isProjectOwner, canWrite } from '@/lib/scope';
 import { assigneeEmailsOf } from '@/lib/taskAccess';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
 import QuickAdd, { DueField, QuickAddReadonly } from '@/components/QuickAdd';
+import { useOpenById } from '@/hooks/useOpenById';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 import { useAppOnline } from '@/hooks/useAppOnline';
+import PageHeader from '@/components/ui/PageHeader';
+import Sheet from '@/components/ui/Sheet';
 
 type Group = { key: string; label: string; tasks: any[]; cls?: string };
 
@@ -122,6 +125,11 @@ export default function TasksClient() {
       isPrivate: !!task.isPrivate,
     });
   };
+
+  useOpenById(!loading, (id) => {
+    const t = tasks.find(x => String(x._id) === id);
+    if (t) openEdit(t);
+  });
 
   const saveEdit = async () => {
     if (!editing) return;
@@ -288,7 +296,8 @@ export default function TasksClient() {
     refreshReminders();
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string, skipConfirm = false) => {
+    if (!skipConfirm && !(await confirm({ title: 'Delete this task?', danger: true, confirmLabel: 'Delete' }))) return;
     setTasks(prev => prev.filter(x => x._id !== id));
     const res = await deleteTask(id);
     if (!res.success) {
@@ -347,10 +356,7 @@ export default function TasksClient() {
   return (
     <div className="container" style={{ padding: '24px 16px 120px' }}>
       {shareDialog}
-      <header style={{ marginBottom: '18px' }}>
-        <h1 className="page-title">{activeProject ? activeProject.name : 'Tasks'}</h1>
-        <p className="page-subtitle">{subtitle}</p>
-      </header>
+      <PageHeader title={activeProject ? activeProject.name : 'Tasks'} count={subtitle || undefined} />
 
       {/* Scope: 4 recent chips + searchable picker */}
       <div style={{ marginBottom: '16px' }}>
@@ -395,14 +401,9 @@ export default function TasksClient() {
       <OfflineSavedBanner />
       {!activeProject && <SafeBanner noun="tasks" />}
 
-      {editing && (
-        <div className="modal-overlay" onClick={() => setEditing(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 className="modal-title">Edit task</h2>
-              <button className="modal-close" onClick={() => setEditing(null)} aria-label="Close"><X size={22} /></button>
-            </div>
-            <div style={{ display: 'grid', gap: '10px' }}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title="Edit task">
+        {editing && (
+            <div style={{ display: 'grid', gap: '10px', padding: '0 16px 16px' }}>
               <input className="field" value={draft.title} onChange={e => setDraft(d => ({ ...d, title: e.target.value }))} placeholder="Task" aria-label="Task" />
               <textarea className="field" rows={3} value={draft.description} onChange={e => setDraft(d => ({ ...d, description: e.target.value }))}
                 placeholder="Description — details, checklist, links…" style={{ resize: 'vertical', lineHeight: 1.5 }} />
@@ -445,7 +446,7 @@ export default function TasksClient() {
               <div className="modal-actions" style={{ justifyContent: 'space-between' }}>
                 {canRemove(editing) ? (
                 <button className="icon-btn danger" title="Delete task"
-                  onClick={async () => { if (await confirm({ title: 'Delete this task?', danger: true, confirmLabel: 'Delete' })) { handleDelete(editing._id); setEditing(null); } }}>
+                  onClick={async () => { await handleDelete(editing._id, true); setEditing(null); }}>
                   <Trash2 size={16} />
                 </button>
                 ) : <span />}
@@ -454,9 +455,8 @@ export default function TasksClient() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        )}
+      </Sheet>
 
       {online && !canEdit && activeProject && (
         <QuickAddReadonly message={`You have view-only access to ${activeProject.name}.`} />
@@ -530,7 +530,7 @@ export default function TasksClient() {
                       </div>
                     )}
                   </div>
-                  {canRemove(t) && <button className="task-del" onClick={() => handleDelete(t._id)} title="Delete">×</button>}
+                  {canRemove(t) && <button className="task-del" onClick={() => void handleDelete(t._id)} title="Delete">×</button>}
                 </div>
               );
             })}

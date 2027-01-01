@@ -1,19 +1,39 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { usePreview } from '@/components/PreviewContext';
 import { updateLink, deleteLink, toggleFavorite, refreshMetadata } from '@/actions/link';
 import { useFeedback } from '@/components/ui/Feedback';
-import { useDialog, dialogProps } from '@/components/ui/useDialog';
+import Sheet from '@/components/ui/Sheet';
+import { invalidateLinksCache } from '@/lib/appDataCache';
 
-export default function LinkCard({ link, categories }: { link: any, categories: any[], privateSafe?: boolean }) {
+export default function LinkCard({
+  link,
+  categories,
+  highlight,
+  autoOpen,
+  onMutated,
+}: {
+  link: any;
+  categories: any[];
+  privateSafe?: boolean;
+  highlight?: boolean;
+  autoOpen?: boolean;
+  onMutated?: () => void;
+}) {
   const { toast, confirm } = useFeedback();
   const { showPreview } = usePreview();
   const categoryName = link.category?.name || 'Uncategorized';
   const categoryColor = link.category?.color || '#3b82f6';
 
   const [isEditing, setIsEditing] = useState(false);
-  useDialog(isEditing, () => setIsEditing(false));
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpen && !openedRef.current) {
+      openedRef.current = true;
+      setIsEditing(true);
+    }
+  }, [autoOpen]);
   const [selectedCategory, setSelectedCategory] = useState(link.category?._id || '');
   const [tagsInput, setTagsInput] = useState(link.tags ? link.tags.join(', ') : '');
   const [title, setTitle] = useState(link.title || '');
@@ -37,7 +57,10 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
       isPrivate: isPrivateMode
     });
     if (res.success) {
+      toast('Saved', 'success');
       setIsEditing(false);
+      invalidateLinksCache();
+      onMutated?.();
     } else {
       toast(res.error || 'Failed to update link', 'error');
     }
@@ -45,13 +68,18 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
   };
 
   const handleDelete = async () => {
-    if (!(await confirm({ title: 'Are you sure you want to delete this link?', danger: true, confirmLabel: 'Delete' }))) return;
+    if (!(await confirm({ title: 'Delete this link?', danger: true, confirmLabel: 'Delete' }))) return;
     setIsDeleting(true);
     const res = await deleteLink(link._id);
     if (!res.success) {
       toast(res.error || 'Failed to delete link', 'error');
       setIsDeleting(false);
+      return;
     }
+    toast('Deleted', 'success');
+    setIsEditing(false);
+    invalidateLinksCache();
+    onMutated?.();
   };
 
   const handleToggleFavorite = async () => {
@@ -122,7 +150,7 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
   };
 
   return (
-    <div className="link-card-container">
+    <div className={`link-card-container${highlight ? ' link-card-highlight' : ''}`}>
       <a href={link.url || undefined} target={link.url ? '_blank' : undefined} rel="noopener noreferrer" className="link-card">
         {/* No image, no band. A 180px slab reading "No Preview Available" with a Refresh button in
             it was the loudest thing on a card whose actual content is the title — and on a wall of
@@ -178,28 +206,22 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
       </a>
 
       {/* Edit Modal */}
-      {isEditing && (
-        <div className="modal-overlay" onClick={() => setIsEditing(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} {...dialogProps} aria-label="Edit link">
-            <div className="modal-header">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
-                <input 
-                  type="text" 
-                  className="modal-title-input" 
-                  value={title} 
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Enter Title"
-                />
-                {status && (
-                  <div style={{ fontSize: '0.75rem', color: status.type === 'error' ? 'var(--danger-color)' : 'var(--success-color)', marginLeft: '8px' }}>
-                    {status.message}
-                  </div>
-                )}
-              </div>
-              <button className="modal-close" onClick={() => { setIsEditing(false); setStatus(null); }} aria-label="Close">&times;</button>
-            </div>
-
-            <form onSubmit={handleUpdate} className="modal-form">
+      <Sheet open={isEditing} onClose={() => { setIsEditing(false); setStatus(null); }} title="Edit link">
+            <form onSubmit={handleUpdate} className="modal-form" style={{ marginTop: 0 }}>
+              <input
+                type="text"
+                className="field"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Title"
+                aria-label="Title"
+                style={{ marginBottom: 12 }}
+              />
+              {status && (
+                <p style={{ fontSize: '0.75rem', color: status.type === 'error' ? 'var(--danger-color)' : 'var(--success-color)', marginBottom: 8 }}>
+                  {status.message}
+                </p>
+              )}
               <div className="modal-split">
               {link.previewImageUrl && (
                 <div className="modal-preview-container">
@@ -216,7 +238,6 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
                   value={url} 
                   onChange={(e) => setUrl(e.target.value)}
                 />
-                <button type="button" className="modal-url-edit-btn">Edit</button>
               </div>
 
               <div className="input-group">
@@ -225,9 +246,8 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
                   className="category-select"
                   value={selectedCategory}
                   onChange={(e) => setSelectedCategory(e.target.value)}
-                  required
                 >
-                  <option value="" disabled>Choose Category</option>
+                  <option value="">Uncategorized</option>
                   {categories.map((c: any) => (
                     <option key={c._id} value={c._id}>{c.name}</option>
                   ))}
@@ -307,9 +327,7 @@ export default function LinkCard({ link, categories }: { link: any, categories: 
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Sheet>
     </div>
   );
 }

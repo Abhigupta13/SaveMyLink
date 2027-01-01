@@ -46,13 +46,14 @@ async function noteIWrite(id: string, userId: string, email: string) {
  * else's group. The group workspace used to fetch all 500 and throw away everything that was
  * not its own.
  */
-async function fetchNotesForUser(userId: string, email: string, projectId?: string) {
+async function fetchNotesForUser(userId: string, email: string, projectId?: string, skip = 0, limit = 100) {
   const unlocked = await hasSafe(userId);
   const filter = withinProject(await mineOrMyProjects(userId, email, 'userId', unlocked), projectId);
+  const cap = Math.min(Math.max(limit, 1), 200);
   return Note.find(filter).select('-attachments.text')
     .populate('projectId', 'name')
     .populate('userId', 'email name')
-    .sort({ pinned: -1, updatedAt: -1 }).limit(500).lean();
+    .sort({ pinned: -1, updatedAt: -1 }).skip(skip).limit(cap + 1).lean();
 }
 
 async function notesWithMomTitles(notes: Awaited<ReturnType<typeof fetchNotesForUser>>) {
@@ -65,20 +66,23 @@ async function notesWithMomTitles(notes: Awaited<ReturnType<typeof fetchNotesFor
 }
 
 /** One server invocation for /notes: all notes + project picker data. */
-export async function getNotesWorkspace() {
+export async function getNotesWorkspace(skip = 0, limit = 100) {
   try {
     const who = await me();
     if (!who) return { success: false, error: 'Unauthorized' };
     await connectToDatabase();
-    const [rawNotes, projects] = await Promise.all([
-      fetchNotesForUser(who.userId, who.email),
-      loadProjectsWithPeople(who.userId, who.email),
+    const raw = await fetchNotesForUser(who.userId, who.email, undefined, skip, limit);
+    const hasMore = raw.length > limit;
+    const page = hasMore ? raw.slice(0, limit) : raw;
+    const [notes, projects] = await Promise.all([
+      notesWithMomTitles(page),
+      skip === 0 ? loadProjectsWithPeople(who.userId, who.email) : Promise.resolve([]),
     ]);
-    const notes = await notesWithMomTitles(rawNotes);
     return {
       success: true,
       notes: JSON.parse(JSON.stringify(notes)),
-      projects,
+      projects: skip === 0 ? projects : undefined,
+      hasMore,
     };
   } catch (error) {
     console.error('Failed to load notes workspace:', error);

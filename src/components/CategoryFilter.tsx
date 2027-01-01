@@ -1,20 +1,31 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { usePreview } from '@/components/PreviewContext';
 import { useView } from '@/components/ViewContext';
-import { Star, Eye, EyeOff, LayoutGrid, List, Image as ImageIcon } from 'lucide-react';
+import { Star, Eye, EyeOff, LayoutGrid, List, Image as ImageIcon, MoreVertical } from 'lucide-react';
+import Sheet from '@/components/ui/Sheet';
+import { renameCategory, deleteCategory } from '@/actions/category';
+import { useFeedback } from '@/components/ui/Feedback';
+import { invalidateLinksCache } from '@/lib/appDataCache';
 
 export default function CategoryFilter({
   categories,
   activeCategoryId,
   onCategoryChange,
+  onCategoriesChanged,
 }: {
   categories: any[];
   activeCategoryId?: string;
   /** Client-side /links: avoid router navigation on chip tap. */
   onCategoryChange?: (id: string | null) => void;
+  onCategoriesChanged?: () => void;
 }) {
+  const { toast, confirm } = useFeedback();
+  const [manage, setManage] = useState<any | null>(null);
+  const [draftName, setDraftName] = useState('');
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -44,6 +55,38 @@ export default function CategoryFilter({
 
   /** Tapping the filter you are already on clears it, rather than being a no-op. */
   const toggleFilter = (id: string) => handleFilter(activeCategoryId === id ? null : id);
+
+  const openManage = (e: React.MouseEvent, cat: any) => {
+    e.stopPropagation();
+    setManage(cat);
+    setDraftName(cat.name);
+  };
+
+  const saveRename = async () => {
+    if (!manage) return;
+    setBusy(true);
+    const res = await renameCategory(manage._id, draftName);
+    setBusy(false);
+    if (!res.success) return toast(res.error || 'Could not rename', 'error');
+    toast('Saved', 'success');
+    setManage(null);
+    invalidateLinksCache();
+    onCategoriesChanged?.();
+  };
+
+  const removeCat = async () => {
+    if (!manage) return;
+    if (!(await confirm({ title: `Delete “${manage.name}”?`, message: 'Links stay; they move to Uncategorized.', danger: true, confirmLabel: 'Delete' }))) return;
+    setBusy(true);
+    const res = await deleteCategory(manage._id);
+    setBusy(false);
+    if (!res.success) return toast(res.error || 'Could not delete', 'error');
+    toast('Deleted', 'success');
+    if (activeCategoryId === manage._id) handleFilter(null);
+    setManage(null);
+    invalidateLinksCache();
+    onCategoriesChanged?.();
+  };
 
   return (
     <div className="category-filter">
@@ -83,13 +126,18 @@ export default function CategoryFilter({
 
           {categories
             .map((c) => (
-              <button
-                key={c._id}
-                className={`category-filter-btn ${activeCategoryId === c._id ? 'active' : ''}`}
-                onClick={() => handleFilter(c._id)}
-              >
-                {c.name}
-              </button>
+              <span key={c._id} className="category-chip-wrap" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className={`category-filter-btn ${activeCategoryId === c._id ? 'active' : ''}`}
+                  onClick={() => handleFilter(c._id)}
+                >
+                  {c.name}
+                </button>
+                <button type="button" className="icon-btn" style={{ width: 28, height: 28, marginLeft: 2 }} aria-label={`Manage ${c.name}`} onClick={e => openManage(e, c)}>
+                  <MoreVertical size={14} />
+                </button>
+              </span>
             ))}
         </div>
       </div>
@@ -115,6 +163,17 @@ export default function CategoryFilter({
           {columns === 1 ? <List size={18} /> : <LayoutGrid size={18} />}
         </button>
       </div>
+      <Sheet open={!!manage} onClose={() => !busy && setManage(null)} title="Category">
+        {manage && (
+          <>
+            <input className="field" value={draftName} onChange={e => setDraftName(e.target.value)} aria-label="Category name" />
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="btn-primary" disabled={busy || !draftName.trim()} onClick={() => void saveRename()}>Save</button>
+              <button type="button" className="btn-danger" disabled={busy} onClick={() => void removeCat()}>Delete</button>
+            </div>
+          </>
+        )}
+      </Sheet>
     </div>
   );
 }

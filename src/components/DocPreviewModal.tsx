@@ -21,6 +21,7 @@ export default function DocPreviewModal({
   onClose,
   onMove,
   onShareWithProject,
+  onRename,
 }: {
   doc: PreviewDoc;
   defaultFolder: string;
@@ -28,6 +29,7 @@ export default function DocPreviewModal({
   onClose: () => void;
   onMove: (id: string, folder: string) => void;
   onShareWithProject: (id: string, projectId: string) => void;
+  onRename?: (id: string, name: string) => void;
 }) {
   const { displayUrl, fromCache } = useOfflineFileUrl(doc.url, { name: doc.name, mimeType: doc.mimeType });
   const fileHref = displayUrl || doc.url;
@@ -37,7 +39,20 @@ export default function DocPreviewModal({
     <div className="modal-overlay" onClick={onClose}>
       <div className="preview-shell" onClick={(e) => e.stopPropagation()}>
         <div className="preview-bar">
-          <span className="preview-name">{doc.name}</span>
+          {readOnly || !onRename ? (
+            <span className="preview-name">{doc.name}</span>
+          ) : (
+            <input
+              className="preview-name field"
+              type="text"
+              defaultValue={doc.name}
+              aria-label="Document name"
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next && next !== doc.name) onRename(doc._id, next);
+              }}
+            />
+          )}
           {!readOnly && (
             <>
               <input

@@ -25,6 +25,9 @@ import { ExpenseCategory, ExpenseFlow } from '@/lib/models/Expense';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 import { useAppOnline } from '@/hooks/useAppOnline';
+import PageHeader from '@/components/ui/PageHeader';
+import FeatureTabs from '@/components/ui/FeatureTabs';
+import { useOpenById } from '@/hooks/useOpenById';
 
 interface ExpenseItem {
   _id: string;
@@ -102,6 +105,9 @@ export default function ExpensesClient() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [jarvisTipOpen, setJarvisTipOpen] = useState(false);
   const [categoryPanelOpen, setCategoryPanelOpen] = useState(false);
+  const [ledgerSkip, setLedgerSkip] = useState(0);
+  const [ledgerHasMore, setLedgerHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const visibleExpenses = useMemo(
     () => filterLedgerExpenses(ledgerExpenses, selectedCategory, searchQuery),
@@ -159,11 +165,18 @@ export default function ExpensesClient() {
     }
 
     try {
-      const res = await getExpensesLedger(period);
+      const res = await getExpensesLedger(period, ledgerSkip);
       if (res.success && res.expenses && res.analytics) {
-        applyLedgerPayload(res.expenses as ExpenseItem[], res.analytics);
-        setCachedExpenseLedger(cacheKey, { expenses: res.expenses, analytics: res.analytics });
-        await persist({ period, expenses: res.expenses });
+        if (ledgerSkip > 0) {
+          setLedgerExpenses((prev) => [...prev, ...(res.expenses as ExpenseItem[])]);
+        } else {
+          applyLedgerPayload(res.expenses as ExpenseItem[], res.analytics);
+        }
+        setLedgerHasMore(!!res.hasMore);
+        if (ledgerSkip === 0) {
+          setCachedExpenseLedger(cacheKey, { expenses: res.expenses, analytics: res.analytics });
+          await persist({ period, expenses: res.expenses });
+        }
       } else if (!cached && !durableApplied) {
         setFailed(true);
       }
@@ -174,12 +187,17 @@ export default function ExpensesClient() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [period, privateSafe, applyLedgerPayload, persist, durableRead]);
+  }, [period, privateSafe, applyLedgerPayload, persist, durableRead, ledgerSkip]);
+
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    queueMicrotask(() => { setLedgerSkip(0); });
+  }, [status, period, privateSafe]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
     queueMicrotask(() => { void loadData(); });
-  }, [status, period, privateSafe, loadData]);
+  }, [status, period, privateSafe, loadData, ledgerSkip]);
 
   const reloadLedger = useCallback(() => {
     invalidateExpensesCache();
@@ -190,7 +208,7 @@ export default function ExpensesClient() {
     if (!(await confirm({ title: 'Delete this expense entry?', danger: true, confirmLabel: 'Delete' }))) return;
     const res = await deleteExpense(id);
     if (res.success) {
-      toast('Expense entry deleted', 'info');
+      toast('Deleted', 'success');
       reloadLedger();
     } else {
       toast(res.error || 'Failed to delete expense', 'error');
@@ -201,6 +219,11 @@ export default function ExpensesClient() {
     setEditingExpense(item);
     setIsModalOpen(true);
   };
+
+  useOpenById(!loading, (id) => {
+    const row = ledgerExpenses.find((e) => e._id === id);
+    if (row) handleEdit(row);
+  });
 
   const handleAddClick = () => {
     setEditingExpense(null);
@@ -391,30 +414,16 @@ export default function ExpensesClient() {
               Syncing…
             </span>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--bg-tertiary)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-            {(['week', 'month', 'year', 'all'] as const).map((p) => {
-              const labels = { week: 'Week', month: 'Month', year: 'Year', all: 'All' };
-              const isActive = period === p;
-              return (
-                <button
-                  key={p}
-                  onClick={() => setPeriod(p)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: isActive ? 'var(--bg-secondary)' : 'transparent',
-                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                    fontWeight: isActive ? 800 : 600,
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {labels[p]}
-                </button>
-              );
-            })}
-          </div>
+          <FeatureTabs
+            active={period}
+            onChange={setPeriod}
+            tabs={[
+              { id: 'week' as const, label: 'Week' },
+              { id: 'month' as const, label: 'Month' },
+              { id: 'year' as const, label: 'Year' },
+              { id: 'all' as const, label: 'All' },
+            ]}
+          />
           </div>
         </div>
       </div>
@@ -682,6 +691,21 @@ export default function ExpensesClient() {
               </div>
             );
           })}
+          {period === 'all' && ledgerHasMore && (
+            <button
+              type="button"
+              className="subtle-link"
+              disabled={loadingMore}
+              style={{ width: '100%', marginTop: 12, fontWeight: 800 }}
+              onClick={() => {
+                setLoadingMore(true);
+                setLedgerSkip((s) => s + 120);
+                queueMicrotask(() => setLoadingMore(false));
+              }}
+            >
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          )}
         </div>
       )}
 

@@ -4,7 +4,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { hintFor } from '@/lib/nav';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { getDocuments, addDocument, deleteDocument, moveDocument, fileDocumentUnderProject } from '@/actions/document';
+import { getDocuments, addDocument, deleteDocument, moveDocument, fileDocumentUnderProject, renameDocument } from '@/actions/document';
+import PageHeader from '@/components/ui/PageHeader';
+import FeatureTabs from '@/components/ui/FeatureTabs';
+import { useOpenById } from '@/hooks/useOpenById';
 import { goConnectDrive } from '@/lib/driveConnect';
 import { useDriveGate } from '@/components/useDriveGate';
 import { getProjects } from '@/actions/project';
@@ -214,12 +217,16 @@ export default function DLockerPage() {
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (await confirm({ title: 'Delete this document?', message: 'This removes the file permanently.', danger: true, confirmLabel: 'Delete' })) {
-      deleteDocument(id).then(res => {
-        if (res.success) fetchDocs();
-      });
-    }
+    if (!(await confirm({ title: 'Delete this document?', message: 'This removes the file permanently.', danger: true, confirmLabel: 'Delete' }))) return;
+    const res = await deleteDocument(id);
+    if (res.success) { toast('Deleted', 'success'); fetchDocs(); }
+    else toast(res.error || 'Could not delete', 'error');
   };
+
+  useOpenById(!isLoading, (id) => {
+    const doc = docs.find((d) => d._id === id);
+    if (doc) setPreview(doc);
+  });
 
   const kindOf = kindOfDoc;
   const extOf = extOfDoc;
@@ -268,18 +275,16 @@ export default function DLockerPage() {
         {folderOptions.map(f => <option key={f} value={f} />)}
       </datalist>
 
-      <header className="d-locker-header">
-        <div className="header-info">
-          <h1 className="page-title">Digi Locker</h1>
-          <p className="page-subtitle">Your documents, PDFs & important files</p>
-        </div>
-        {online && (
-          <button className="add-doc-btn" onClick={() => setIsAddingDoc(true)}>
+      <PageHeader
+        title="Digi Locker"
+        count={docs.length ? `${docs.length} files` : undefined}
+        trailing={online ? (
+          <button type="button" className="add-doc-btn" onClick={() => setIsAddingDoc(true)}>
             <span className="plus-icon">+</span>
-            Add document
+            Add
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <OfflineSavedBanner />
       {/* The locker has no scope switch — personal and group documents share one grid — so the
@@ -300,13 +305,15 @@ export default function DLockerPage() {
       )}
 
       {folders.length > 1 && !showingOfflineCopy && (
-        <div className="folder-bar">
-          {[ALL, ...folders].map(f => (
-            <button key={f} className={`folder-chip ${activeFolder === f ? 'on' : ''}`} onClick={() => setActiveFolder(f)}>
-              {f}
-              <span className="folder-count">{f === ALL ? docs.length : docs.filter(d => (d.folder || DEFAULT_FOLDER) === f).length}</span>
-            </button>
-          ))}
+        <div style={{ marginBottom: 16 }}>
+          <FeatureTabs
+            active={activeFolder}
+            onChange={setActiveFolder}
+            tabs={[ALL, ...folders].map((f) => ({
+              id: f,
+              label: f === ALL ? `All (${docs.length})` : `${f} (${docs.filter((d) => (d.folder || DEFAULT_FOLDER) === f).length})`,
+            }))}
+          />
         </div>
       )}
 
@@ -370,6 +377,14 @@ export default function DLockerPage() {
           onClose={() => setPreview(null)}
           onMove={handleMove}
           onShareWithProject={handleShareWithProject}
+          onRename={async (id, name) => {
+            const res = await renameDocument(id, name);
+            if (res.success) {
+              toast('Saved', 'success');
+              setPreview((p: DocType | null) => (p && p._id === id ? { ...p, name } : p));
+              fetchDocs();
+            } else toast(res.error || 'Could not rename', 'error');
+          }}
         />
       )}
 

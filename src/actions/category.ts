@@ -104,6 +104,44 @@ export async function createCategory(name: string, isPrivate: boolean = false, c
   }
 }
 
+export async function renameCategory(categoryId: string, name: string) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return { success: false, error: 'Not authenticated' };
+  const userId = (session.user as { id: string }).id;
+  const trimmed = name.trim();
+  if (!trimmed) return { success: false, error: 'Name required' };
+
+  await connectToDatabase();
+  const existing = await Category.findOne({
+    userId,
+    _id: { $ne: categoryId },
+    name: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+  });
+  if (existing) return { success: false, error: 'You already have a category with that name' };
+
+  const res = await Category.findOneAndUpdate(
+    { _id: categoryId, userId },
+    { name: trimmed },
+    { new: true },
+  );
+  if (!res) return { success: false, error: 'Category not found' };
+  revalidatePath('/links');
+  return { success: true, category: JSON.parse(JSON.stringify(res)) };
+}
+
+export async function deleteCategory(categoryId: string) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return { success: false, error: 'Not authenticated' };
+  const userId = (session.user as { id: string }).id;
+
+  await connectToDatabase();
+  const res = await Category.findOneAndDelete({ _id: categoryId, userId });
+  if (!res) return { success: false, error: 'Category not found' };
+  await Link.updateMany({ userId, category: categoryId }, { $unset: { category: '' } });
+  revalidatePath('/links');
+  return { success: true };
+}
+
 export async function addCategoryDomain(categoryId: string, domain: string) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return { error: 'Not authenticated' };

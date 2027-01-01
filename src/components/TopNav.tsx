@@ -180,8 +180,8 @@ export default function TopNav() {
       </aside>
 
       {/* Phone: brand header on every tab except Home (Home has it in the greeting, and the bell
-          with it). The bell rides along here rather than becoming an eighth bottom tab or a third
-          FAB — the tab row is already seven wide and the FAB column already overlaps content. */}
+          with it). The bell rides along here rather than becoming a sixth bottom tab or a third
+          FAB — the tab row is five wide and the FAB column already overlaps content. */}
       {effectivePath !== '/' && (
         <div className="phone-head">
           <Wordmark className="phone-wordmark" size={20} />
@@ -198,7 +198,7 @@ export default function TopNav() {
           .map(({ title, href, Icon }) => (
           <Link key={href} href={href} prefetch className={`bottom-item ${isActive(href) ? 'active' : ''}`} onClick={() => markNav(href)}><Icon size={21} strokeWidth={2.2} /><span>{title}</span></Link>
         ))}
-        {/* Its five siblings pair an icon with a text label; this one is just an initial, so it
+        {/* Its four siblings pair an icon with a text label; this one is just an initial, so it
             announced as a single letter — on the only route to settings, the Private Safe and
             sign out. */}
         <Link href="/profile" prefetch className={`bottom-item ${isActive('/profile') ? 'active' : ''}`} onClick={() => markNav('/profile')} aria-label="Your profile and settings">

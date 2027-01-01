@@ -1,4 +1,5 @@
 import NextLink from 'next/link';
+import { hrefForSearchHit } from '@/lib/searchHrefs';
 import { formatInZone, formatStamp, DEFAULT_TZ } from '@/lib/time';
 import type { DigestTask, DigestLink } from '@/lib/digest';
 
@@ -45,7 +46,7 @@ export function NeedsAttention({ tasks, limit, href, timeZone }: { tasks: Digest
         : (
           <div className="dg-list">
             {shown.map(t => (
-              <NextLink key={t._id} href="/tasks" className="dg-row">
+              <NextLink key={t._id} href={hrefForSearchHit('task', t)} className="dg-row">
                 <span className="dg-row-top">
                   <span className="dg-row-title">{t.title}</span>
                   {t.projectName && <span className="chip">{t.projectName}</span>}
@@ -80,7 +81,7 @@ export function SavedThisWeek({ links, limit, href }: { links: DigestLink[]; lim
         : (
           <div className="dg-list">
             {shown.map(l => (
-              <a key={l._id} href={l.url || '/links'} target={l.url ? '_blank' : undefined} rel="noopener noreferrer" className="dg-row link">
+              <NextLink key={l._id} href={hrefForSearchHit('link', l)} className="dg-row link">
                 {l.previewImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={l.previewImageUrl} alt="" className="dg-thumb" />
@@ -89,7 +90,7 @@ export function SavedThisWeek({ links, limit, href }: { links: DigestLink[]; lim
                   <span className="dg-row-title">{l.title || l.url}</span>
                   <span className="dg-sub">{l.category?.name || (l.url ? 'Uncategorized' : 'Note')}</span>
                 </span>
-              </a>
+              </NextLink>
             ))}
           </div>
         )}

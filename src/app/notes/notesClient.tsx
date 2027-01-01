@@ -23,7 +23,7 @@ import { useUser } from '@/components/UserContext';
 import { SafeBanner, SafeEmpty, droppedPrivacy } from '@/components/PrivateSafe';
 import { shrinkImage } from '@/lib/shrinkImage';
 import { formatTime, formatDay } from '@/lib/time';
-import { isProjectOwner } from '@/lib/scope';
+import { isProjectOwner, canWrite } from '@/lib/scope';
 import { isNoteBodyEmpty, noteBodyPlainText } from '@/lib/noteHtml';
 import NoteRichEditor, { type NoteMentionOption } from '@/components/NoteRichEditor';
 import NoteBodyView from '@/components/NoteBodyView';
@@ -34,6 +34,8 @@ import CachedAppFileImage from '@/components/CachedAppFileImage';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 import { useAppOnline } from '@/hooks/useAppOnline';
+import { useOpenById } from '@/hooks/useOpenById';
+import PageHeader from '@/components/ui/PageHeader';
 
 const isImage = (a: any) => (a.mimeType || '').startsWith('image/');
 const sizeOf = (b?: number) => !b ? '' : b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
@@ -58,6 +60,7 @@ export default function NotesClient() {
   const online = useAppOnline();
   const { persist, durableRead } = useOfflineListPersist('notes');
   const [notes, setNotes] = useState<any[]>([]);
+  const [notesHasMore, setNotesHasMore] = useState(false);
   const [projects, setProjects] = useState<any[]>([]);
   const [scope, setScope] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,9 +95,9 @@ export default function NotesClient() {
   const wantedProject = useSearchParams().get('project');
   const notesCacheKey = `all:${privateSafe ? '1' : '0'}`;
 
-  const applyWorkspace = useCallback((data: { notes: any[]; projects: any[] }) => {
+  const applyWorkspace = useCallback((data: { notes: any[]; projects?: any[] }) => {
     setNotes(data.notes || []);
-    setProjects(data.projects || []);
+    if (data.projects) setProjects(data.projects);
     if (wantedProject) {
       setScope((data.projects || []).find((x: { _id: string }) => String(x._id) === wantedProject) || null);
     }
@@ -109,9 +112,12 @@ export default function NotesClient() {
       fetch: async () => {
         const res = await getNotesWorkspace();
         if (!res.success || !res.notes) throw new Error(res.error || 'Failed');
-        return { notes: res.notes, projects: res.projects || [] };
+        return { notes: res.notes, projects: res.projects || [], hasMore: !!res.hasMore };
       },
-      apply: applyWorkspace,
+      apply: (data: { notes: any[]; projects: any[]; hasMore?: boolean }) => {
+        applyWorkspace(data);
+        setNotesHasMore(!!data.hasMore);
+      },
       persist: async (data) => {
         if (wantedProject) return;
         await persist(data.notes);
@@ -131,6 +137,13 @@ export default function NotesClient() {
     invalidateNotesCache();
     load(true);
   }, [load]);
+
+  const loadMoreNotes = async () => {
+    const res = await getNotesWorkspace(notes.length);
+    if (!res.success || !res.notes) return;
+    setNotes(prev => [...prev, ...res.notes!]);
+    setNotesHasMore(!!res.hasMore);
+  };
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -168,6 +181,13 @@ export default function NotesClient() {
     setSettingsOpen(false);
     noteIdRef.current = null;
   };
+
+  const canEditNotes = !scope || canWrite(scope, myEmail);
+
+  useOpenById(!loading, (id) => {
+    const n = notes.find((x: { _id: string }) => String(x._id) === id);
+    if (n) openView(n);
+  });
 
   const save = async (): Promise<boolean> => {
     const id = noteIdRef.current;
@@ -277,6 +297,7 @@ export default function NotesClient() {
 
   const detach = async (key: string) => {
     if (!noteIdRef.current) return;
+    if (!(await confirm({ title: 'Remove attachment?', danger: true, confirmLabel: 'Remove' }))) return;
     setAttachments(a => a.filter(x => x.key !== key));
     const res = await removeAttachment(noteIdRef.current, key);
     if (!res.success) toast(res.error || 'Could not remove it', 'error');
@@ -386,9 +407,11 @@ export default function NotesClient() {
             <button type="button" className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Note options">
               <MoreVertical size={18} />
             </button>
-            <button type="button" className="icon-btn note-detail-edit" onClick={() => setPanelMode('edit')} aria-label="Edit note">
-              <Pencil size={17} />
-            </button>
+            {canEditNotes && (
+              <button type="button" className="icon-btn note-detail-edit" onClick={() => setPanelMode('edit')} aria-label="Edit note">
+                <Pencil size={17} />
+              </button>
+            )}
           </div>
         </header>
 
@@ -553,7 +576,7 @@ export default function NotesClient() {
                     className="note-body"
                     interactive
                     stopCheckboxPropagation
-                    onBodyChange={html => void saveChecklistOnCard(n._id, html)}
+                    onBodyChange={canEditNotes ? (html => void saveChecklistOnCard(n._id, html)) : undefined}
                   />
                 )}
                 {n.attachments?.length > 0 && (
@@ -569,6 +592,11 @@ export default function NotesClient() {
             );
           })}
         </div>
+      )}
+      {notesHasMore && !q && (
+        <button type="button" className="btn-primary" style={{ marginTop: 16, width: '100%' }} onClick={() => void loadMoreNotes()}>
+          Load more
+        </button>
       )}
     </div>
   );

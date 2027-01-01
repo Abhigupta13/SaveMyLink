@@ -38,6 +38,7 @@ import {
 import { videoSceneState } from '@/lib/journey/videoTiming';
 import { blueMarbleVideoStyle } from '@/lib/journey/mapStyle';
 import { clampRange, formatRangeLabel, type TimelineSpan } from '@/lib/journey/years';
+import PageHeader from '@/components/ui/PageHeader';
 import { DEFAULT_JOURNEY_SPEED, holdProgress, videoTimingForSpeed } from '@/lib/journey/speed';
 import type { Map as MlMap } from 'maplibre-gl';
 import '@/styles/journey.css';
@@ -533,12 +534,9 @@ export default function JourneyClient() {
 
   return (
     <main className="page journey-page">
-      <header className="journey-head">
-        <div>
-          <h1 className="page-title">My Journey</h1>
-          <p className="page-subtitle">Replay your Timeline and save a Reel</p>
-        </div>
-        {(screen === 'player' || (screen === 'guide' && journey)) && (
+      <PageHeader
+        title="My Journey"
+        trailing={(screen === 'player' || (screen === 'guide' && journey)) ? (
           <button
             type="button"
             className="icon-btn"
@@ -547,8 +545,8 @@ export default function JourneyClient() {
           >
             <Settings2 size={20} />
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <input
         ref={fileRef}

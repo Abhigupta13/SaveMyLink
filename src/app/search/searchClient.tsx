@@ -10,6 +10,8 @@ import { Search, ArrowLeft } from 'lucide-react';
 import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
 import { formatDay } from '@/lib/time';
+import PageHeader from '@/components/ui/PageHeader';
+import { hrefForSearchHit } from '@/lib/searchHrefs';
 
 function SearchPageInner() {
   const router = useRouter();
@@ -86,7 +88,7 @@ function SearchPageInner() {
     <div className="container" style={{ padding: '24px 16px 120px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
         <button className="icon-btn" onClick={() => router.back()} aria-label="Go back" title="Go back"><ArrowLeft size={18} /></button>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: 0 }}>Search everything</h1>
+        <PageHeader title="Search" />
       </div>
       {/* .search-bar rather than inline styles: the focus ring belongs on this container, and an
           inline style cannot express :focus-within. The input inside is only the text layer. */}
@@ -108,19 +110,25 @@ function SearchPageInner() {
 
       {results && !loading && (
         <>
-          {section('Links & notes', results.links, (l: any) =>
-            card(l._id, () => l.url ? window.open(l.url, '_blank') : router.push('/links'), l.title || l.url, l.url || 'Note'))}
+          {section('Links', results.links, (l: any) =>
+            card(l._id, () => router.push(hrefForSearchHit('link', l)), l.title || l.url, l.url))}
           {section('Notes', results.notes, (n: any) =>
-            card(n._id, () => router.push('/notes'), n.title || (n.body || '').slice(0, 60), (n.body || '').slice(0, 120), n.projectName))}
+            card(n._id, () => router.push(hrefForSearchHit('note', n)), n.title || (n.body || '').slice(0, 60), n.projectName))}
           {section('Tasks', results.tasks, (t: any) =>
-            card(t._id, () => router.push('/tasks'), t.title, t.dueAt ? `Due ${formatDay(t.dueAt)}` : undefined, t.projectName))}
+            card(t._id, () => router.push(hrefForSearchHit('task', t)), t.title, t.dueAt ? `Due ${formatDay(t.dueAt)}` : undefined, t.projectName))}
           {section('Projects', results.projects, (p: any) =>
-            card(p._id, () => router.push('/tasks'), p.name, p.notes?.slice(0, 120)))}
-          {section('Meetings (MOM)', results.moms, (m: any) =>
-            card(m._id, () => router.push('/mom'), m.title, m.summary?.slice(0, 100) || 'transcript match', m.projectName))}
+            card(p._id, () => router.push(hrefForSearchHit('project', p)), p.name))}
+          {section('Meetings', results.moms, (m: any) =>
+            card(m._id, () => router.push(hrefForSearchHit('mom', m)), m.title, m.projectName))}
           {section('Cards', results.cards, (c: any) =>
-            card(c._id, () => router.push('/cards'), c.nickname, [c.typeLabel, c.hint].filter(Boolean).join(' · ')))}
-          {!results.links?.length && !results.notes?.length && !results.tasks?.length && !results.projects?.length && !results.moms?.length && !results.cards?.length && (
+            card(c._id, () => router.push(hrefForSearchHit('card', c)), c.nickname, c.typeLabel))}
+          {section('Expenses', results.expenses, (e: any) =>
+            card(e._id, () => router.push(hrefForSearchHit('expense', e)), e.title || 'Expense'))}
+          {section('Contacts', results.contacts, (c: any) =>
+            card(c._id, () => router.push(hrefForSearchHit('contact', c)), c.name, c.email || c.phone))}
+          {section('Digi Locker', results.documents, (d: any) =>
+            card(d._id, () => router.push(hrefForSearchHit('document', d)), d.name, d.projectName))}
+          {!results.links?.length && !results.notes?.length && !results.tasks?.length && !results.projects?.length && !results.moms?.length && !results.cards?.length && !results.expenses?.length && !results.contacts?.length && !results.documents?.length && (
             <p style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '40px', fontWeight: 600 }}>Nothing found for “{q}”.</p>
           )}
         </>

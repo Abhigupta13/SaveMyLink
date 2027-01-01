@@ -22,6 +22,8 @@ import { PrivateToggle, SafeBanner, SafeEmpty } from '@/components/PrivateSafe';
 import OfflineSavedBanner from '@/components/OfflineSavedBanner';
 import { useOfflineListPersist } from '@/hooks/useOfflineListPersist';
 import { useAppOnline } from '@/hooks/useAppOnline';
+import { useOpenById } from '@/hooks/useOpenById';
+import PageHeader from '@/components/ui/PageHeader';
 
 const PHOTO_MAX = 15 * 1024 * 1024;
 const PHOTO_SIDES = 2;
@@ -132,6 +134,11 @@ export default function CardsClient() {
     setBankOther(false);
     setMode('view');
   };
+
+  useOpenById(!loading, (id) => {
+    const c = cards.find(x => String(x._id) === id);
+    if (c) openView(c);
+  });
 
   const startAdd = () => {
     setEditingId(null);
@@ -395,17 +402,15 @@ export default function CardsClient() {
 
   return (
     <div className="container cards-page">
-      <header className="cards-head">
-        <div>
-          <h1 className="page-title">Cards</h1>
-          <p className="page-subtitle">Tap a value to copy it.</p>
-        </div>
-        {online && (
+      <PageHeader
+        title="Cards"
+        count={cards.length ? `${cards.length} saved` : undefined}
+        trailing={online ? (
           <button type="button" className="btn-primary" style={{ padding: '10px 16px', borderRadius: 14, fontWeight: 800 }} onClick={startAdd}>
             Add
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <OfflineSavedBanner />
       <SafeBanner noun="cards" />

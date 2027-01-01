@@ -234,7 +234,7 @@ main:has(> .landing) { margin-left: 0 !important; padding: 0 !important; }
 .landing .ph-jarvis::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }  /* 46px tap target around a 30px button */
 .landing .ph-jarvis.on { transform: scale(1.14); box-shadow: 0 10px 22px -6px var(--accent-color), 0 0 0 5px var(--accent-soft); }
 
-/* .bottom-nav — full-bleed to the screen edge, glass, five tabs and the avatar. */
+/* .bottom-nav — full-bleed to the screen edge, glass, Home / Cards / Notes / Tasks and the avatar. */
 .landing .ph-tabs { margin: auto -12px 0; display: flex; justify-content: space-around; padding: 6px 4px 10px; background: var(--glass-bg); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); border-top: 1px solid var(--border-color); }
 .landing .ph-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text-secondary); }
 .landing .ph-tab i { font-style: normal; font-size: 7px; font-weight: 700; }

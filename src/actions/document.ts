@@ -118,7 +118,7 @@ export async function getDocuments(projectId?: string) {
 /** Refile a document without re-uploading it. */
 export async function moveDocument(id: string, folder: string) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return { error: 'Not authenticated' };
+  if (!session?.user) return { success: false as const, error: 'Not authenticated' };
   try {
     await connectToDatabase();
     const res = await Document.findOneAndUpdate(
@@ -141,7 +141,7 @@ export async function moveDocument(id: string, folder: string) {
  */
 export async function fileDocumentUnderProject(id: string, projectId: string) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return { error: 'Not authenticated' };
+  if (!session?.user) return { success: false as const, error: 'Not authenticated' };
   const userId = (session.user as any).id;
   try {
     await connectToDatabase();
@@ -171,7 +171,7 @@ export async function fileDocumentUnderProject(id: string, projectId: string) {
 
 export async function addDocument(formData: FormData) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return { error: 'Not authenticated' };
+  if (!session?.user) return { success: false as const, error: 'Not authenticated' };
   const userId = (session.user as any).id;
 
   const name = formData.get('name') as string;
@@ -251,15 +251,31 @@ export async function addDocument(formData: FormData) {
   }
 }
 
+export async function renameDocument(id: string, name: string) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return { success: false, error: 'Not authenticated' };
+  const userId = (session.user as { id: string }).id;
+  const trimmed = name.trim();
+  if (!trimmed) return { success: false, error: 'Name required' };
+
+  await connectToDatabase();
+  const doc = await Document.findOne({ _id: id, user: userId });
+  if (!doc) return { success: false, error: 'Document not found' };
+  doc.name = trimmed;
+  await doc.save();
+  revalidatePath('/d-locker');
+  return { success: true };
+}
+
 export async function deleteDocument(id: string) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return { error: 'Not authenticated' };
+  if (!session?.user) return { success: false as const, error: 'Not authenticated' };
   const userId = (session.user as any).id;
 
   try {
     await connectToDatabase();
     const doc = await Document.findOne({ _id: id, user: userId });
-    if (!doc) return { error: 'Document not found' };
+    if (!doc) return { success: false as const, error: 'Document not found' };
 
     if (doc.type === 'file') {
       if (doc.key) await deleteUpload(doc.key);
@@ -272,9 +288,9 @@ export async function deleteDocument(id: string) {
 
     await Document.deleteOne({ _id: id });
     revalidatePath('/d-locker');
-    return { success: true };
+    return { success: true as const };
   } catch (error: any) {
     console.error('Error deleting document:', error);
-    return { error: error.message };
+    return { success: false as const, error: error.message };
   }
 }

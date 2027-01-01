@@ -71,6 +71,10 @@ describe('NAV', () => {
     for (const href of MOBILE_NAV) expect(hrefs.has(href)).toBe(true);
   });
 
+  test('the phone bar is Cards, Notes, Tasks — not Meetings or Expenses', () => {
+    expect([...MOBILE_NAV]).toEqual(['/cards', '/notes', '/tasks']);
+  });
+
   test('no NAV destination is a screen that refuses the chrome', () => {
     for (const n of NAV) expect(ownsItsFrame(n.href)).toBe(false);
   });

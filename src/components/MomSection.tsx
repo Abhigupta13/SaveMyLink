@@ -15,6 +15,7 @@ import ReminderPicker from '@/components/ReminderPicker';
 import type { ReminderChoice } from '@/lib/reminderRule';
 import { AppCacheNs, invalidateMomsCache } from '@/lib/appDataCache';
 import { runStaleQuery } from '@/lib/runStaleQuery';
+import LoadError from '@/components/ui/LoadError';
 
 interface MomSectionProps {
   projects?: any[]; // all projects, so items can be routed to any of them
@@ -31,6 +32,8 @@ interface MomSectionProps {
   pendingOnly?: boolean;
   /** Slots straight under the recorder, above the meetings — the group page's warning band. */
   afterRecorder?: React.ReactNode;
+  /** Deep link from search — scroll to and open transcript for this meeting. */
+  highlightMomId?: string | null;
 }
 
 // The honest cap. Sarvam accepts 2 hours in one file, but the recording reaches the server inside
@@ -53,13 +56,14 @@ const Wave = () => (
   <div className="mom-wave" aria-hidden="true">{Array.from({ length: 40 }, (_, i) => <i key={i} />)}</div>
 );
 
-export default function MomSection({ project, projects = [], myEmail, memberOptions, onTasksCreated, pendingOnly = false, afterRecorder }: MomSectionProps) {
+export default function MomSection({ project, projects = [], myEmail, memberOptions, onTasksCreated, pendingOnly = false, afterRecorder, highlightMomId }: MomSectionProps) {
   const { toast, confirm } = useFeedback();
   const { confirmShare, shareDialog } = useShareNotice();
   const { privateSafe } = useUser();
   const [moms, setMoms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [pipeline, setPipeline] = useState(''); // status text while upload/transcribe/extract runs
@@ -149,6 +153,15 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
   const [editing, setEditing] = useState<string | null>(null);   // momId whose title/summary is being edited
   const [draftMom, setDraftMom] = useState<{ title: string; summary: string }>({ title: '', summary: '' });
   const [showTranscript, setShowTranscript] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightMomId || loading) return;
+    if (!moms.some((m) => m._id === highlightMomId)) return;
+    setShowTranscript(highlightMomId);
+    requestAnimationFrame(() => {
+      document.getElementById(`mom-row-${highlightMomId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }, [highlightMomId, loading, moms]);
   const [hinglish, setHinglish] = useState(false);   // account is allowlisted for Sarvam
   // Which meeting the stage card is about. Set when recording starts, cleared by every pipeline
   // that belongs to an *older* meeting (re-extract, resumed poll) — those must not borrow today's
@@ -189,7 +202,7 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
       namespace: AppCacheNs.moms,
       cacheKey: momsCacheKey,
       force,
-      ui: { setLoading, setRefreshing, setFailed: () => {} },
+      ui: { setLoading, setRefreshing, setFailed },
       fetch: async () => {
         const res = await getMoms(projectId);
         if (!res.success) throw new Error(res.error || 'Failed');
@@ -581,7 +594,9 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
           not the safe's to change. */}
       {!project && !pendingOnly && <SafeBanner noun="meetings" />}
 
-      {loading ? (
+      {failed && !loading ? (
+        pendingOnly ? null : <LoadError what="your meetings" onRetry={() => reloadMoms()} />
+      ) : loading ? (
         pendingOnly ? null : <div style={{ display: 'flex', justifyContent: 'center', padding: '40px' }}><div className="loading-spinner"></div></div>
       ) : shown.length === 0 && !pipeline && privateSafe && !project && !pendingOnly ? (
         // "No meetings yet" would be about the recordings the safe is currently hiding.
@@ -592,14 +607,13 @@ export default function MomSection({ project, projects = [], myEmail, memberOpti
         pendingOnly ? null : (
           <div className="empty-state">
             <p style={{ fontWeight: 800, marginBottom: '4px' }}>No meetings yet</p>
-            <p className="empty-hint">{hintFor('/mom')}</p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Tap Record above. Hindi and Hinglish work too.</p>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Tap Record above.</p>
           </div>
         )
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {shown.map(mom => (
-            <div key={mom._id} style={{ padding: '20px', background: 'var(--bg-secondary)', borderRadius: '24px', border: '1px solid var(--border-color)' }}>
+            <div id={`mom-row-${mom._id}`} key={mom._id} className={highlightMomId === mom._id ? 'link-card-highlight' : undefined} style={{ padding: '20px', background: 'var(--bg-secondary)', borderRadius: '24px', border: '1px solid var(--border-color)' }}>
               <div className="mom-card-head">
                 {editing === mom._id ? (
                   <input value={draftMom.title} onChange={e => setDraftMom(d => ({ ...d, title: e.target.value }))}

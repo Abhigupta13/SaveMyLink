@@ -11,14 +11,18 @@ export default function LinksDisplay({
   totalCount,
   categoryId,
   search,
-  privateSafe = false 
+  privateSafe = false,
+  highlightId,
+  onMutated,
 }: { 
   links: any[], 
   categories: any[], 
   totalCount: number,
   categoryId?: string,
   search?: string,
-  privateSafe?: boolean 
+  privateSafe?: boolean;
+  highlightId?: string | null;
+  onMutated?: () => void;
 }) {
   const { columns } = useView();
   const [links, setLinks] = useState(initialLinks);
@@ -60,9 +64,12 @@ export default function LinksDisplay({
     try {
       const data = await getLinks(categoryId, nextPage, limit, search, privateSafe);
       if (data.links.length > 0) {
-        setLinks(prev => [...prev, ...data.links]);
+        setLinks(prev => {
+          const merged = [...prev, ...data.links];
+          setHasMore(merged.length < totalCount);
+          return merged;
+        });
         setPage(nextPage);
-        setHasMore(links.length + data.links.length < totalCount);
       } else {
         setHasMore(false);
       }
@@ -80,7 +87,15 @@ export default function LinksDisplay({
         style={{ ['--cols' as any]: columns }}
       >
         {links.map((link: any) => (
-          <LinkCard key={link._id} link={link} categories={categories} privateSafe={privateSafe} />
+          <LinkCard
+            key={link._id}
+            link={link}
+            categories={categories}
+            privateSafe={privateSafe}
+            highlight={highlightId === link._id}
+            autoOpen={highlightId === link._id}
+            onMutated={onMutated}
+          />
         ))}
       </div>
 

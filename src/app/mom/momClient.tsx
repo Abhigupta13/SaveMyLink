@@ -9,6 +9,8 @@ import { runStaleQuery } from '@/lib/runStaleQuery';
 import ProjectPicker from '@/components/ProjectPicker';
 import MomSection from '@/components/MomSection';
 import { useFeedback } from '@/components/ui/Feedback';
+import PageHeader from '@/components/ui/PageHeader';
+import LoadError from '@/components/ui/LoadError';
 
 function MomPageInner() {
   const { toast } = useFeedback();
@@ -18,6 +20,7 @@ function MomPageInner() {
   const [active, setActive] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [, setRefreshing] = useState(false);
+  const [projectsFailed, setProjectsFailed] = useState(false);
   const myEmail = (session?.user?.email || '').toLowerCase();
 
   useEffect(() => {
@@ -25,7 +28,7 @@ function MomPageInner() {
     runStaleQuery({
       namespace: AppCacheNs.projects,
       cacheKey: 'list',
-      ui: { setLoading, setRefreshing, setFailed: () => {} },
+      ui: { setLoading, setRefreshing, setFailed: setProjectsFailed },
       fetch: async () => {
         const res = await getProjects();
         if (!res.success) throw new Error(res.error || 'Failed');
@@ -44,10 +47,11 @@ function MomPageInner() {
 
   return (
     <div className="container" style={{ padding: '24px 16px 120px' }}>
-      <header style={{ marginBottom: '20px' }}>
-        <h1 className="page-title">Meetings</h1>
-        <p className="page-subtitle">Record → transcribe → action items, routed to the right project</p>
-      </header>
+      <PageHeader title="Meetings" />
+
+      {projectsFailed && !loading && (
+        <LoadError what="your projects" onRetry={() => window.location.reload()} />
+      )}
 
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}><div className="loading-spinner"></div></div>
@@ -97,6 +101,7 @@ function MomPageInner() {
             myEmail={myEmail}
             memberOptions={memberOptions}
             onTasksCreated={() => {}}
+            highlightMomId={params.get('id')}
           />
         </>
       )}

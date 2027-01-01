@@ -157,8 +157,10 @@ export async function updateLink(linkId: string, data: { categoryId?: string, ta
     if (!link) return { error: 'Link not found or unauthorized' };
 
     const updateData: any = {};
-    if (data.categoryId) {
-      updateData.category = new mongoose.Types.ObjectId(data.categoryId) as any;
+    if (data.categoryId !== undefined) {
+      updateData.category = data.categoryId
+        ? (new mongoose.Types.ObjectId(data.categoryId) as any)
+        : null;
     }
     if (data.tagsInput !== undefined) {
       updateData.tags = data.tagsInput.split(',').map(t => t.trim()).filter(Boolean);

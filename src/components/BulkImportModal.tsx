@@ -3,6 +3,8 @@ import { useState, useRef } from 'react';
 import { useDialog, dialogProps } from '@/components/ui/useDialog';
 import { bulkCreateLinks } from '@/actions/link';
 import { useUser } from './UserContext';
+import FeatureTabs from '@/components/ui/FeatureTabs';
+import Link from 'next/link';
 
 type BulkImportEntry = {
   url: string;
@@ -169,21 +171,15 @@ export default function BulkImportModal({ isOpen, onClose, inline = false }: { i
           <button className="modal-close" onClick={handleClose} aria-label="Close">&times;</button>
         </div>)}
 
-        <div className="modal-tabs" style={{ display: 'flex', gap: '20px', marginBottom: '20px', borderBottom: '1px solid var(--border-color)' }}>
-          <button 
-            className={`tab-btn ${activeTab === 'text' ? 'active' : ''}`}
-            onClick={() => setActiveTab('text')}
-            style={{ paddingBottom: '10px', borderBottom: activeTab === 'text' ? '2px solid var(--accent-color)' : 'none', background: 'none', color: activeTab === 'text' ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}
-          >
-            Paste URLs
-          </button>
-          <button 
-            className={`tab-btn ${activeTab === 'csv' ? 'active' : ''}`}
-            onClick={() => setActiveTab('csv')}
-            style={{ paddingBottom: '10px', borderBottom: activeTab === 'csv' ? '2px solid var(--accent-color)' : 'none', background: 'none', color: activeTab === 'csv' ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}
-          >
-            Upload CSV
-          </button>
+        <div style={{ marginBottom: 16 }}>
+          <FeatureTabs
+            active={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'text' as const, label: 'Paste' },
+              { id: 'csv' as const, label: 'CSV' },
+            ]}
+          />
         </div>
 
         {result ? (
@@ -191,10 +187,13 @@ export default function BulkImportModal({ isOpen, onClose, inline = false }: { i
             <div style={{ fontSize: '3rem', marginBottom: '10px' }}>✅</div>
             <h3>Import Complete</h3>
             <p style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>
-              Successfully imported {result.success} links.
-              {result.failed > 0 && ` (${result.failed} failed)`}
+              Imported {result.success} links.
+              {result.failed > 0 ? ` (${result.failed} failed)` : ''}
             </p>
-            <button className="btn-primary" onClick={handleClose} style={{ marginTop: '20px', width: '100%' }}>Done</button>
+            <Link href="/links" className="btn-primary" style={{ display: 'inline-block', marginTop: 16, padding: '12px 24px', borderRadius: 14, fontWeight: 800 }}>
+              Open links
+            </Link>
+            <button type="button" className="subtle-link" onClick={handleClose} style={{ marginTop: 12, width: '100%' }}>Close</button>
           </div>
         ) : (
           <div className="modal-body">

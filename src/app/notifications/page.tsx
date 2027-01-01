@@ -8,6 +8,7 @@ import { getNotifications, markNotificationsRead, type NotificationItem } from '
 import { agoLabel } from '@/lib/notifications';
 import Loading from '@/components/ui/Loading';
 import LoadError from '@/components/ui/LoadError';
+import PageHeader from '@/components/ui/PageHeader';
 
 /**
  * What happened in your groups while you were away — messages people sent, and what they did.
@@ -58,8 +59,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="container" style={{ padding: '24px 16px 120px' }}>
-      <h1 className="dg-title">Notifications</h1>
-      <p className="dg-lede">Messages and activity from your groups, this week</p>
+      <PageHeader title="Notifications" count={items.length ? `${items.length} this week` : undefined} />
 
       {loading ? (
         <Loading label="Loading your notifications" />

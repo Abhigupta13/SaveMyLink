@@ -8,6 +8,9 @@ import { Project } from "@/lib/models/Project";
 import { Mom } from "@/lib/models/Mom";
 import { Note } from "@/lib/models/Note";
 import { Card } from "@/lib/models/Card";
+import Expense from "@/lib/models/Expense";
+import { Contact } from "@/lib/models/Contact";
+import { Document } from "@/lib/models/Document";
 import { escapeRegex } from "@/lib/regex";
 import { hasSafe } from "@/lib/safeCookie";
 import { privateFilter } from "@/lib/privacy";
@@ -23,7 +26,13 @@ export async function searchAll(q: string) {
   if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
   const userId = session.user.id;
   const email = (session.user.email || '').toLowerCase();
-  if (!q.trim()) return { success: true, links: [], notes: [], tasks: [], projects: [], moms: [], cards: [] };
+  if (!q.trim()) {
+    return {
+      success: true,
+      links: [], notes: [], tasks: [], projects: [], moms: [], cards: [],
+      expenses: [], contacts: [], documents: [],
+    };
+  }
 
   await connectToDatabase();
   const regex = new RegExp(escapeRegex(q.trim()), 'i');
@@ -49,7 +58,9 @@ export async function searchAll(q: string) {
   // Where an assignee branch may look: my own personal work, or a group I can actually open.
   const reachable = [{ projectId: null }, { projectId: { $in: projectIds } }];
 
-  const [links, tasks, moms, notes, cardRows] = await Promise.all([
+  const expensesOff = await featureIsHidden(userId, 'expenses');
+
+  const [links, tasks, moms, notes, cardRows, expenseRows, contactRows, docRows] = await Promise.all([
     Link.find(linkQuery).populate('category', 'name color').sort({ createdAt: -1 }).limit(20).lean(),
     Task.find({
       $and: [
@@ -86,6 +97,22 @@ export async function searchAll(q: string) {
       ...personal,
       $or: [{ nickname: regex }, { 'fields.value': regex }, { 'fields.label': regex }],
     }).select('nickname type fields').sort({ updatedAt: -1 }).limit(20).lean(),
+    expensesOff ? [] : Expense.find({
+      userId,
+      ...personal,
+      $or: [{ title: regex }, { notes: regex }, { category: regex }],
+    }).select('title amount category createdAt').sort({ createdAt: -1 }).limit(20).lean(),
+    Contact.find({
+      userId,
+      ...personal,
+      $or: [{ name: regex }, { email: regex }, { phone: regex }, { company: regex }],
+    }).select('name email phone company').sort({ updatedAt: -1 }).limit(20).lean(),
+    Document.find({
+      $and: [
+        { $or: [{ userId, ...personal }, { projectId: { $in: projectIds } }] },
+        { $or: [{ name: regex }, { folder: regex }] },
+      ],
+    }).select('name folder projectId createdAt').sort({ createdAt: -1 }).limit(20).lean(),
   ]);
 
   const projects = myProjects.filter(p => regex.test(p.name) || regex.test(p.notes || ''));
@@ -111,5 +138,11 @@ export async function searchAll(q: string) {
     projects: JSON.parse(JSON.stringify(projects)),
     moms: JSON.parse(JSON.stringify(moms.map(tag))),
     cards,
+    expenses: JSON.parse(JSON.stringify(expenseRows.map((r: { amount?: number; title?: string }) => ({
+      ...r,
+      title: r.title || `₹${r.amount ?? 0}`,
+    })))),
+    contacts: JSON.parse(JSON.stringify(contactRows)),
+    documents: JSON.parse(JSON.stringify(docRows.map(tag))),
   };
 }
