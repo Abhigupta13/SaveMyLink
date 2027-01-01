@@ -61,18 +61,18 @@ export function UserProvider({
 
   // Sync PIN status when session changes
   useEffect(() => {
-    queueMicrotask(() => {
-      if (status === 'authenticated') {
-        refreshPinStatus();
-        getHiddenFeatures().then(setHiddenFeatures).catch(() => {});
-        getHeyJarvis().then(r => setHeyJarvisMode(r.mode)).catch(() => {});
-      } else if (status === 'unauthenticated') {
-        setHasPin(false);
-        setPrivateSafeState(false);
-        setHiddenFeatures([]);
-        setHeyJarvisMode('off');
-      }
-    });
+    let alive = true;
+    if (status === 'authenticated') {
+      void refreshPinStatus();
+      getHiddenFeatures().then(h => { if (alive) setHiddenFeatures(h); }).catch(() => {});
+      getHeyJarvis().then(r => { if (alive) setHeyJarvisMode(r.mode); }).catch(() => {});
+    } else if (status === 'unauthenticated') {
+      setHasPin(false);
+      setPrivateSafeState(false);
+      setHiddenFeatures([]);
+      setHeyJarvisMode('off');
+    }
+    return () => { alive = false; };
   }, [status, accountKey]);
 
   // Persistence: cookie is a hint — the server-side PIN grant decides.
