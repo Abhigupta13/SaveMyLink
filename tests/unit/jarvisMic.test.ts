@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { jarvisSpeechDetected, meterSpeech } from '@/lib/jarvisMic';
+import {
+  emptySpeechGate, jarvisSpeechDetected, meterSpeech, shouldUploadClip,
+  SPEECH_GAP_CAP_MS, SUSTAINED_SPEECH_MS, speechGateSpoke, tickSpeechGate,
+} from '@/lib/jarvisMic';
 
 describe('jarvisMic', () => {
   test('silent buffer is not speech', () => {
@@ -21,5 +24,38 @@ describe('jarvisMic', () => {
     const { peak, rms } = meterSpeech(buf);
     expect(peak).toBeLessThan(14);
     expect(jarvisSpeechDetected(peak, rms)).toBe(false);
+  });
+
+  test('one loud frame is not sustained speech', () => {
+    let g = emptySpeechGate();
+    g = tickSpeechGate(g, true, 0);
+    g = tickSpeechGate(g, false, SPEECH_GAP_CAP_MS + 20);
+    expect(speechGateSpoke(g)).toBe(false);
+  });
+
+  test('250ms of voiced frames counts as speech', () => {
+    let g = emptySpeechGate();
+    g = tickSpeechGate(g, true, 0);
+    for (let t = 16; t <= SUSTAINED_SPEECH_MS + 16; t += 16) g = tickSpeechGate(g, true, t);
+    expect(speechGateSpoke(g)).toBe(true);
+  });
+
+  test('an 80ms gap does not reset sustain', () => {
+    let g = emptySpeechGate();
+    for (let t = 0; t <= 160; t += 16) g = tickSpeechGate(g, true, t);
+    g = tickSpeechGate(g, false, 160 + 80);
+    g = tickSpeechGate(g, true, 160 + 80);
+    expect(g.voicedMs).toBe(240);
+    g = tickSpeechGate(g, true, 160 + 80 + 16);
+    expect(speechGateSpoke(g)).toBe(true);
+  });
+
+  test('only silence, cap, or tap after speech uploads', () => {
+    expect(shouldUploadClip(false, 'silence')).toBe(false);
+    expect(shouldUploadClip(false, 'cap')).toBe(false);
+    expect(shouldUploadClip(true, 'discard')).toBe(false);
+    expect(shouldUploadClip(true, 'silence')).toBe(true);
+    expect(shouldUploadClip(true, 'cap')).toBe(true);
+    expect(shouldUploadClip(true, 'tap')).toBe(true);
   });
 });

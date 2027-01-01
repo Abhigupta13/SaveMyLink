@@ -27,6 +27,7 @@ import {
   JARVIS_ASK_AGAIN_NOTE, JARVIS_ASK_AGAIN_TASK, prepareJarvisActions,
 } from "@/lib/jarvisPolish";
 import { isHowTo, HOW_IT_WORKS, EXTRA_PAGES } from "@/lib/manual";
+import { cleanWhisperText, isPersoArabic, type WhisperSegment } from "@/lib/whisperText";
 import { NAV } from "@/lib/nav";
 import { FEATURE_META, featureForHref, normalizeHidden, type HideableFeature } from "@/lib/features";
 import { HEY_JARVIS_MODES, normalizeHeyJarvis, type HeyJarvisMode } from "@/lib/heyJarvis";
@@ -989,24 +990,41 @@ export async function transcribeQuestion(formData: FormData) {
     const audio = formData.get('audio') as File | null;
     if (!audio || audio.size < 1000) return { success: false, error: "Didn't catch that" };
 
-    const form = new FormData();
-    form.append('file', audio, 'question.webm');
-    form.append('model', 'whisper-large-v3');
-    // Whisper routinely detects spoken Hindi as Urdu and returns Perso-Arabic script. No
-    // `language` param, because the user switches between the two mid-sentence — the prompt
-    // pins detection to English and Hindi instead.
-    form.append('prompt', 'A voice note to a personal assistant app. The speaker uses only English and Hindi, often mixed in one sentence (Hinglish). Casual speech with fillers, grammar mistakes, and mispronunciations is normal — transcribe what they meant using sensible English spelling when the word is clear. Transcribe Hinglish in Latin script and pure Hindi in Devanagari. Never Urdu or any other language or script.');
-    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${groqKey}` },
-      body: form,
-    });
-    if (!res.ok) {
-      console.error('Jarvis transcription failed:', res.status, await res.text());
-      return { success: false, error: res.status === 429 ? 'Rate limited. Give it a minute.' : 'Transcription failed' };
+    const post = async (language?: string) => {
+      const form = new FormData();
+      form.append('file', audio, 'question.webm');
+      form.append('model', 'whisper-large-v3');
+      // Whisper treats `prompt` as preceding text, not an instruction — keep it a short hint.
+      form.append('prompt', 'English, Hinglish, हिन्दी.');
+      form.append('temperature', '0');
+      form.append('response_format', 'verbose_json');
+      if (language) form.append('language', language);
+      const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${groqKey}` },
+        body: form,
+      });
+      if (!res.ok) {
+        const body = await res.text();
+        return { ok: false as const, status: res.status, body };
+      }
+      const data = await res.json() as { text?: string; segments?: WhisperSegment[] };
+      return { ok: true as const, text: String(data.text || ''), segments: data.segments };
+    };
+
+    const first = await post();
+    if (!first.ok) {
+      console.error('Jarvis transcription failed:', first.status, first.body);
+      return { success: false, error: first.status === 429 ? 'Rate limited. Give it a minute.' : 'Transcription failed' };
     }
-    const { text } = await res.json();
-    return { success: true, text: String(text || '').trim() };
+    let text = cleanWhisperText(first.text, first.segments);
+    // No language on the first pass (Hinglish mixes mid-sentence). Retry Hindi only when
+    // Whisper still emitted Perso-Arabic, which here is mis-detected Hindi, never Urdu.
+    if (isPersoArabic(text)) {
+      const retry = await post('hi');
+      if (retry.ok) text = cleanWhisperText(retry.text, retry.segments);
+    }
+    return { success: true, text };
   } catch (error) {
     console.error('transcribeQuestion failed:', error);
     return { success: false, error: 'Transcription failed' };
