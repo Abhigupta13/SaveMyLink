@@ -6,7 +6,9 @@ import { getPinStatus, verifyPrivatePin, getSafeStatus, lockPrivateSafe } from '
 import { invalidatePersonalDataCaches, invalidateProjectWorkspaceCache } from '@/lib/appDataCache';
 import { clearOfflineVaultPrivate, persistOfflinePinHash } from '@/lib/offlineSnapshot';
 import { getHiddenFeatures, setFeatureHidden } from '@/actions/features';
+import { getHeyJarvis, setHeyJarvis } from '@/actions/jarvis';
 import { normalizeHidden, type HideableFeature } from '@/lib/features';
+import { normalizeHeyJarvis, type HeyJarvisMode } from '@/lib/heyJarvis';
 
 interface UserContextType {
   privateSafe: boolean;
@@ -14,8 +16,10 @@ interface UserContextType {
   isPinModalOpen: boolean;
   hasPin: boolean;
   hiddenFeatures: HideableFeature[];
+  heyJarvis: HeyJarvisMode;
   isFeatureOff: (feature: HideableFeature) => boolean;
   saveFeatureHidden: (feature: HideableFeature, hidden: boolean) => Promise<boolean>;
+  saveHeyJarvis: (mode: HeyJarvisMode) => Promise<boolean>;
   setPrivateSafe: (value: boolean) => void;
   setSidebarOpen: (value: boolean) => void;
   setPinModalOpen: (value: boolean) => void;
@@ -38,6 +42,7 @@ export function UserProvider({
   const [hasPin, setHasPin] = useState(false);
   // Server-rendered so the rail does not draw a tab and then remove it.
   const [hiddenFeatures, setHiddenFeatures] = useState<HideableFeature[]>(initialHidden);
+  const [heyJarvis, setHeyJarvisMode] = useState<HeyJarvisMode>('off');
   const router = useRouter();
   const { data: session, status } = useSession();
   // Email changes when the signed-in account changes, which is when the switches must reload.
@@ -60,10 +65,12 @@ export function UserProvider({
       if (status === 'authenticated') {
         refreshPinStatus();
         getHiddenFeatures().then(setHiddenFeatures).catch(() => {});
+        getHeyJarvis().then(r => setHeyJarvisMode(r.mode)).catch(() => {});
       } else if (status === 'unauthenticated') {
         setHasPin(false);
         setPrivateSafeState(false);
         setHiddenFeatures([]);
+        setHeyJarvisMode('off');
       }
     });
   }, [status, accountKey]);
@@ -129,6 +136,19 @@ export function UserProvider({
     return true;
   };
 
+  const saveHeyJarvis = async (mode: HeyJarvisMode) => {
+    const prev = heyJarvis;
+    const next = normalizeHeyJarvis(mode);
+    setHeyJarvisMode(next);
+    const res = await setHeyJarvis(next);
+    if (!res.success) {
+      setHeyJarvisMode(prev);
+      return false;
+    }
+    if (res.mode) setHeyJarvisMode(res.mode);
+    return true;
+  };
+
   /* Returns the server's reason, not just a boolean. The safe now locks after repeated wrong
      guesses, and a caller that could only see true/false would keep showing "Incorrect PIN" to
      someone who is locked out — which reads as the app being broken rather than as the lockout
@@ -149,8 +169,10 @@ export function UserProvider({
       isPinModalOpen,
       hasPin,
       hiddenFeatures,
+      heyJarvis,
       isFeatureOff: (feature: HideableFeature) => hiddenFeatures.includes(feature),
       saveFeatureHidden,
+      saveHeyJarvis,
       setPrivateSafe, 
       setSidebarOpen, 
       setPinModalOpen,

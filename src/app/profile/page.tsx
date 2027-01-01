@@ -19,6 +19,9 @@ import { shareUrl } from '@/lib/url';
 import { isNativeApp } from '@/lib/nativeBridge';
 import { amIAdmin } from '@/actions/admin';
 import { getJarvisConfirm, setJarvisConfirm } from '@/actions/jarvis';
+import type { HeyJarvisMode } from '@/lib/heyJarvis';
+import { ensureMicForHeyJarvis, stopHeyJarvisNative, syncHeyJarvisNative } from '@/lib/heyJarvisSync';
+import { Capacitor } from '@capacitor/core';
 
 const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
   expenses: Wallet,
@@ -41,7 +44,7 @@ const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
  */
 export default function ProfilePage() {
   const { toast } = useFeedback();
-  const { privateSafe, setPrivateSafe, setPinModalOpen, isFeatureOff, saveFeatureHidden } = useUser();
+  const { privateSafe, setPrivateSafe, setPinModalOpen, isFeatureOff, saveFeatureHidden, heyJarvis, saveHeyJarvis } = useUser();
   const { status } = useSession();
   const [admin, setAdmin] = useState(false);
   const [askFirst, setAskFirst] = useState(true);   // Jarvis confirms before writing into a group
@@ -119,30 +122,6 @@ export default function ProfilePage() {
           <ThemeToggle />
         </div>
       </div>
-
-      {admin && (
-        <section className="set-group">
-          <h2 className="set-label">Admin</h2>
-          <div className="set-card">
-            <Link href="/admin" className="set-row">
-              <span className="row-icon"><BarChart3 size={18} strokeWidth={2.2} /></span>
-              <span className="set-row-text">
-                <span className="set-row-title">Admin</span>
-                <span className="set-row-sub">How the app is doing, and everything sent through Help us improve</span>
-              </span>
-              <ChevronRight className="set-row-go" size={18} />
-            </Link>
-            <Link href="/admin/docs" className="set-row">
-              <span className="row-icon"><BookOpen size={18} strokeWidth={2.2} /></span>
-              <span className="set-row-text">
-                <span className="set-row-title">Product docs</span>
-                <span className="set-row-sub">Features, technology, strategy, and who can do what</span>
-              </span>
-              <ChevronRight className="set-row-go" size={18} />
-            </Link>
-          </div>
-        </section>
-      )}
 
       <section className="set-group">
         {/* One honest heading over everything that answers "where does my stuff live, and who can
@@ -234,6 +213,119 @@ export default function ProfilePage() {
               </label>
             );
           })}
+          <label className="set-row stack">
+            <span className="set-row-head">
+              <span className="row-icon"><Sparkles size={18} strokeWidth={2.2} /></span>
+              <span className="set-row-text">
+                <span className="set-row-title">Hey Jarvis</span>
+                <span className="set-row-sub">
+                  {heyJarvis === 'off'
+                    ? 'Say Hey Jarvis to open the assistant. Off by default.'
+                    : heyJarvis === 'running'
+                      ? 'Keeps listening after you leave the app — Stop on the notification anytime.'
+                      : 'Listens only while this app is on screen.'}
+                </span>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  aria-label={`Hey Jarvis ${heyJarvis === 'off' ? 'off' : 'on'}`}
+                  checked={heyJarvis !== 'off'}
+                  onChange={async e => {
+                    const nextOn = e.target.checked;
+                    if (!nextOn) {
+                      await stopHeyJarvisNative();
+                      const ok = await saveHeyJarvis('off');
+                      if (!ok) { toast('Could not save that', 'error'); return; }
+                      toast('Hey Jarvis is off', 'success');
+                      return;
+                    }
+                    const target: HeyJarvisMode = 'open';
+                    try {
+                      if (Capacitor.isNativePlatform()) {
+                        if (!(await ensureMicForHeyJarvis())) {
+                          toast('Allow the microphone to use Hey Jarvis', 'error');
+                          return;
+                        }
+                        await syncHeyJarvisNative(target);
+                      }
+                    } catch {
+                      toast('Could not turn that on', 'error');
+                      return;
+                    }
+                    const ok = await saveHeyJarvis(target);
+                    if (!ok) {
+                      await stopHeyJarvisNative();
+                      toast('Could not save that', 'error');
+                      return;
+                    }
+                    toast('Hey Jarvis is on', 'success');
+                  }}
+                />
+                <span className="slider round"></span>
+              </span>
+            </span>
+            {heyJarvis !== 'off' && (
+              <div className="seg-group" role="group" aria-label="How long Hey Jarvis listens">
+                <button
+                  type="button"
+                  className={`seg-btn${heyJarvis === 'open' ? ' active' : ''}`}
+                  onClick={async () => {
+                    if (heyJarvis === 'open') return;
+                    try {
+                      if (Capacitor.isNativePlatform()) {
+                        if (!(await ensureMicForHeyJarvis())) {
+                          toast('Allow the microphone to use Hey Jarvis', 'error');
+                          return;
+                        }
+                        await syncHeyJarvisNative('open');
+                      }
+                    } catch {
+                      toast('Could not switch', 'error');
+                      return;
+                    }
+                    const ok = await saveHeyJarvis('open');
+                    if (!ok) { toast('Could not save that', 'error'); return; }
+                    toast('Listening only in this app', 'success');
+                  }}
+                >
+                  This app
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn${heyJarvis === 'running' ? ' active' : ''}`}
+                  disabled={!native}
+                  title={!native ? 'Needs the Android app' : undefined}
+                  onClick={async () => {
+                    if (!native) {
+                      toast('Keep listening needs the Android app', 'info');
+                      return;
+                    }
+                    if (heyJarvis === 'running') return;
+                    try {
+                      if (!(await ensureMicForHeyJarvis())) {
+                        toast('Allow the microphone to use Hey Jarvis', 'error');
+                        return;
+                      }
+                      await syncHeyJarvisNative('running');
+                    } catch {
+                      toast('Could not turn that on', 'error');
+                      return;
+                    }
+                    const ok = await saveHeyJarvis('running');
+                    if (!ok) {
+                      await stopHeyJarvisNative();
+                      toast('Could not save that', 'error');
+                      return;
+                    }
+                    toast('Keep listening is on', 'success');
+                  }}
+                >
+                  Keep listening
+                </button>
+              </div>
+            )}
+          </label>
         </div>
       </section>
 
@@ -295,6 +387,30 @@ export default function ProfilePage() {
         </div>
       </section>
 
+
+      {admin && (
+        <section className="set-group">
+          <h2 className="set-label">Admin</h2>
+          <div className="set-card">
+            <Link href="/admin" className="set-row">
+              <span className="row-icon"><BarChart3 size={18} strokeWidth={2.2} /></span>
+              <span className="set-row-text">
+                <span className="set-row-title">Admin</span>
+                <span className="set-row-sub">How the app is doing, and everything sent through Help us improve</span>
+              </span>
+              <ChevronRight className="set-row-go" size={18} />
+            </Link>
+            <Link href="/admin/docs" className="set-row">
+              <span className="row-icon"><BookOpen size={18} strokeWidth={2.2} /></span>
+              <span className="set-row-text">
+                <span className="set-row-title">Product docs</span>
+                <span className="set-row-sub">Features, technology, strategy, and who can do what</span>
+              </span>
+              <ChevronRight className="set-row-go" size={18} />
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="set-group">
         <h2 className="set-label">About</h2>
