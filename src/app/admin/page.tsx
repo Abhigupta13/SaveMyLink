@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { Bug, Lightbulb, MessageSquare, Link as LinkIcon, StickyNote, CheckSquare, Mic, Library, FolderOpen, Users, CreditCard, ArrowRight, Plus, Minus, Ban, RotateCcw, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
-import { getAdminStats, listUsersForManage, setSarvamAccess, setUserSuspended, deleteUserAsAdmin } from '@/actions/admin';
+import { getAdminStats, getJarvisLlmMode, setJarvisPaidMode, listUsersForManage, setSarvamAccess, setUserSuspended, deleteUserAsAdmin } from '@/actions/admin';
 import { getSuggestions } from '@/actions/suggestion';
 import FeedbackScreenshot from '@/components/FeedbackScreenshot';
 import { formatInZone } from '@/lib/time';
@@ -319,10 +319,21 @@ function ManageUsersCard() {
   );
 }
 
+type JarvisLlmState = {
+  mode: 'free' | 'grok' | 'claude';
+  grokKeyConfigured: boolean;
+  claudeKeyConfigured: boolean;
+  wantsGrok: boolean;
+  wantsClaude: boolean;
+};
+
 export default function AdminPage() {
   const { status } = useSession();
+  const { toast } = useFeedback();
   const [stats, setStats] = useState<Stats | null>(null);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
+  const [jarvisLlm, setJarvisLlm] = useState<JarvisLlmState | null>(null);
+  const [jarvisLlmBusy, setJarvisLlmBusy] = useState(false);
   const [denied, setDenied] = useState(false);
   const [range, setRange] = useState<RangeKey>('7d');
 
@@ -332,14 +343,49 @@ export default function AdminPage() {
     (async () => {
       // Signed out gets the same "Not found" as a signed-in non-admin, without a request
       if (status === 'unauthenticated') { if (!cancelled) setDenied(true); return; }
-      const [s, f] = await Promise.all([getAdminStats(range), getSuggestions()]);
+      const [s, f, j] = await Promise.all([getAdminStats(range), getSuggestions(), getJarvisLlmMode()]);
       if (cancelled) return;
       if (!('success' in s) || !s.success) { setDenied(true); return; }
       setStats(s as Stats);
       if (f.success) setFeedback(f.suggestions || []);
+      if (j.success) {
+        setJarvisLlm({
+          mode: j.mode,
+          grokKeyConfigured: j.grokKeyConfigured,
+          claudeKeyConfigured: j.claudeKeyConfigured,
+          wantsGrok: j.wantsGrok,
+          wantsClaude: j.wantsClaude,
+        });
+      }
     })();
     return () => { cancelled = true; };
   }, [status, range]);
+
+  async function pickJarvisLlm(mode: 'free' | 'grok' | 'claude') {
+    if (jarvisLlmBusy) return;
+    if (mode === 'grok' && !jarvisLlm?.grokKeyConfigured) return;
+    if (mode === 'claude' && !jarvisLlm?.claudeKeyConfigured) return;
+    setJarvisLlmBusy(true);
+    try {
+      const res = await setJarvisPaidMode(mode);
+      if (!res.success) { toast(res.error, 'error'); return; }
+      const j = await getJarvisLlmMode();
+      if (j.success) {
+        setJarvisLlm({
+          mode: j.mode,
+          grokKeyConfigured: j.grokKeyConfigured,
+          claudeKeyConfigured: j.claudeKeyConfigured,
+          wantsGrok: j.wantsGrok,
+          wantsClaude: j.wantsClaude,
+        });
+      }
+      const label = mode === 'free' ? 'Free Gemini and Groq'
+        : mode === 'grok' ? 'Paid Grok' : 'Paid Claude';
+      toast(`Jarvis chat is on ${label}`, 'success');
+    } finally {
+      setJarvisLlmBusy(false);
+    }
+  }
 
   if (denied) return <div className="page narrow"><p style={{ color: 'var(--text-secondary)' }}>Not found.</p></div>;
   if (!stats) return <div className="page narrow"><Loading label="Loading the numbers" /></div>;
@@ -374,6 +420,54 @@ export default function AdminPage() {
           Product docs <ArrowRight size={14} />
         </Link>
       </header>
+
+      <section className="a-card" style={{ marginBottom: 18 }}>
+        <h2>Jarvis chat</h2>
+        <p className="a-sub">
+          Applies to <strong>everyone</strong>. Paid Grok uses <strong>api.x.ai</strong>; paid Claude uses <strong>console.anthropic.com</strong>.
+        </p>
+        <div className="a-range" style={{ marginTop: 12, marginBottom: 0 }} role="group" aria-label="Jarvis chat model">
+          <button
+            type="button"
+            disabled={jarvisLlmBusy || !jarvisLlm}
+            aria-pressed={jarvisLlm?.mode === 'free'}
+            onClick={() => pickJarvisLlm('free')}
+          >
+            Free
+          </button>
+          <button
+            type="button"
+            disabled={jarvisLlmBusy || !jarvisLlm || !jarvisLlm.grokKeyConfigured}
+            aria-pressed={jarvisLlm?.mode === 'grok'}
+            onClick={() => pickJarvisLlm('grok')}
+          >
+            Paid Grok
+          </button>
+          <button
+            type="button"
+            disabled={jarvisLlmBusy || !jarvisLlm || !jarvisLlm.claudeKeyConfigured}
+            aria-pressed={jarvisLlm?.mode === 'claude'}
+            onClick={() => pickJarvisLlm('claude')}
+          >
+            Paid Claude
+          </button>
+        </div>
+        {jarvisLlm && !jarvisLlm.grokKeyConfigured && !jarvisLlm.claudeKeyConfigured && (
+          <p className="a-sub" style={{ marginTop: 10 }}>
+            Set <strong>PAID_GROK_API_KEY</strong> or <strong>PAID_CLAUDE_API_KEY</strong> on the server for paid modes.
+          </p>
+        )}
+        {jarvisLlm?.wantsGrok && (
+          <p className="a-sub" style={{ marginTop: 10 }}>
+            Paid Grok was selected but the key is missing — Jarvis stays on Free.
+          </p>
+        )}
+        {jarvisLlm?.wantsClaude && (
+          <p className="a-sub" style={{ marginTop: 10 }}>
+            Paid Claude was selected but the key is missing — Jarvis stays on Free.
+          </p>
+        )}
+      </section>
 
       {/* Window picker — drives the time-based numbers; all-time totals keep an in-range companion */}
       <div className="a-range" role="group" aria-label="Time range">

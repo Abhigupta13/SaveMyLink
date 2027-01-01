@@ -31,8 +31,9 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ['Meetings and AI features', [
     'When you record a meeting, the audio is sent to a speech-to-text provider to be transcribed and is not kept afterwards. The transcript and summary are stored in your account.',
-    'Jarvis and the meeting summariser send the relevant parts of your own saved content to an AI provider to answer your question or produce a summary. Only what is needed for that request is sent. Card numbers are not sent to Jarvis or to any AI provider.',
-    'Providers we use for this are Google (Gemini), Groq and — for Hindi and Hinglish meetings — Sarvam AI. They process the request and return a result; your content is not used to train their models under the terms we use.',
+    'Jarvis and the meeting summariser send the relevant parts of your own saved content to an AI provider to answer your question or produce a summary. Only what is needed for that request is sent. Card numbers and Digi Locker file contents are not sent to Jarvis or to any AI provider. Messages you saved from SMS may be sent when they match the question.',
+    'If you turn on Hey Jarvis in Profile, the app may listen for that phrase on your device. Wake listening is not uploaded for transcription; only after you open Jarvis does a voice question go to a speech provider as above. On Android, Keep listening runs in the background and shows a notification with Stop.',
+    'Providers we use for this are Google (Gemini), Groq and — for Hindi and Hinglish meetings — Sarvam AI. When the operator has turned on paid Jarvis on the admin screen, Jarvis chat may also use xAI (Grok) or Anthropic (Claude); voice, meetings, and receipts stay on the free providers. They process the request and return a result; your content is not used to train their models under the terms we use.',
     'If you supply your own API key for a paid transcription provider, that key is stored encrypted, never shown back to you in full, and never sent to your browser. Usage on your own key is billed to you directly by that provider, not by us, and you can revoke it from their dashboard at any time.',
   ]],
   ['Files and uploads', [

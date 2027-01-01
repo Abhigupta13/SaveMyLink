@@ -164,7 +164,8 @@ export default async function YourDataPage() {
           <p>
             A meeting recording goes to Groq, or to Sarvam for Hindi and Hinglish, to be transcribed.
             Transcripts, and the text of your vault when you ask Jarvis, go to Google Gemini to answer
-            and summarise. Only what that one request needs is sent.
+            and summarise — or to xAI Grok or Anthropic Claude when the operator has turned on paid
+            Jarvis on the admin screen. Only what that one request needs is sent.
           </p>
           <p>
             Nothing is used to train anything. The rest — including what we as the operator can and

@@ -22,6 +22,8 @@ import { Contact } from "@/lib/models/Contact";
 import { Document as Doc } from "@/lib/models/Document";
 import { Suggestion } from "@/lib/models/Suggestion";
 import { Card } from "@/lib/models/Card";
+import { APP_SETTINGS_ID, AppSettings } from "@/lib/models/AppSettings";
+import { getEnvKey } from "@/lib/llm";
 
 /**
  * Numbers for /admin.
@@ -212,6 +214,74 @@ export async function deleteUserAsAdmin(userId: string) {
   } catch (error) {
     console.error('Failed to delete user as admin:', error);
     return { success: false as const, error: 'Could not delete that account' };
+  }
+}
+
+type JarvisLlmMode = 'free' | 'grok' | 'claude';
+
+function resolveJarvisWant(row: { jarvisPaid?: string; jarvisPaidGrok?: boolean } | null): JarvisLlmMode | null {
+  if (row?.jarvisPaid === 'grok' || row?.jarvisPaid === 'claude') return row.jarvisPaid;
+  if (row?.jarvisPaidGrok === true) return 'grok';
+  return null;
+}
+
+/** Global Jarvis chat: free Gemini/Groq vs paid Grok or Claude. */
+export async function getJarvisLlmMode() {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || !isAdmin(session.user.email)) return { success: false as const, error: 'Not found' };
+    await connectToDatabase();
+    const row = await AppSettings.findById(APP_SETTINGS_ID)
+      .select('jarvisPaid jarvisPaidGrok')
+      .lean<{ jarvisPaid?: string; jarvisPaidGrok?: boolean } | null>();
+    const want = resolveJarvisWant(row);
+    const grokKeyConfigured = !!getEnvKey('PAID_GROK_API_KEY');
+    const claudeKeyConfigured = !!getEnvKey('PAID_CLAUDE_API_KEY');
+    let mode: JarvisLlmMode = 'free';
+    if (want === 'grok' && grokKeyConfigured) mode = 'grok';
+    else if (want === 'claude' && claudeKeyConfigured) mode = 'claude';
+    return {
+      success: true as const,
+      mode,
+      grokKeyConfigured,
+      claudeKeyConfigured,
+      wantsGrok: want === 'grok' && !grokKeyConfigured,
+      wantsClaude: want === 'claude' && !claudeKeyConfigured,
+    };
+  } catch (error) {
+    console.error('getJarvisLlmMode failed:', error);
+    return { success: false as const, error: 'Not found' };
+  }
+}
+
+export async function setJarvisPaidMode(mode: JarvisLlmMode) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || !isAdmin(session.user.email)) return { success: false as const, error: 'Not found' };
+    if (mode === 'grok' && !getEnvKey('PAID_GROK_API_KEY')) {
+      return { success: false as const, error: 'Set PAID_GROK_API_KEY on the server first' };
+    }
+    if (mode === 'claude' && !getEnvKey('PAID_CLAUDE_API_KEY')) {
+      return { success: false as const, error: 'Set PAID_CLAUDE_API_KEY on the server first' };
+    }
+    await connectToDatabase();
+    if (mode === 'free') {
+      await AppSettings.findByIdAndUpdate(
+        APP_SETTINGS_ID,
+        { $unset: { jarvisPaid: 1, jarvisPaidGrok: 1 } },
+        { upsert: true },
+      );
+    } else {
+      await AppSettings.findByIdAndUpdate(
+        APP_SETTINGS_ID,
+        { _id: APP_SETTINGS_ID, jarvisPaid: mode, $unset: { jarvisPaidGrok: 1 } },
+        { upsert: true, setDefaultsOnInsert: true },
+      );
+    }
+    return { success: true as const, mode };
+  } catch (error) {
+    console.error('setJarvisPaidMode failed:', error);
+    return { success: false as const, error: 'Could not save' };
   }
 }
 

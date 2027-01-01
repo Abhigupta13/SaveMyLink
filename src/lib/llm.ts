@@ -18,9 +18,18 @@ const FALLBACKS = ['gemini-3.7-flash', 'gemini-3.5-flash'];
 const GEMINI_PRIMARY_MS = 11_000;
 const GEMINI_FALLBACK_MS = 7_000;
 const GROQ_FETCH_MS = 14_000;
+const XAI_CHAT_URL = 'https://api.x.ai/v1/chat/completions';
+const XAI_FETCH_MS = 14_000;
+const PAID_GROK_DEFAULT_MODEL = 'grok-4.3';
+const ANTHROPIC_MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
+const ANTHROPIC_VERSION = '2023-06-01';
+const ANTHROPIC_FETCH_MS = 14_000;
+const PAID_CLAUDE_DEFAULT_MODEL = 'claude-haiku-5-5';
 
 // Groq retired llama-3.1-8b-instant and llama-3.3-70b-versatile on 2026-08-16.
 const GROQ_CHAT_MODELS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
+
+export type ChatJSONOptions = { /** Jarvis only — paid console key, then free Gemini/Groq on failure. */ paid?: 'grok' | 'claude' };
 
 export function getEnvKey(name: string): string | undefined {
   if (process.env[name]) return process.env[name];
@@ -100,8 +109,116 @@ async function chatViaGroq(groqKey: string, messages: ChatMsg[]): Promise<ChatRe
   return { ok: false, error: lastGroqError };
 }
 
-/** One JSON chat completion. Never throws — callers get a message they can show the user. */
-export async function chatJSON(messages: ChatMsg[]): Promise<ChatResult> {
+async function chatViaPaidGrok(paidKey: string, messages: ChatMsg[]): Promise<ChatResult> {
+  const model = process.env.PAID_GROK_MODEL || PAID_GROK_DEFAULT_MODEL;
+  let lastError = 'Assistant unavailable';
+
+  for (const useFormat of [true, false]) {
+    try {
+      const bodyPayload: Record<string, unknown> = { model, messages };
+      if (useFormat) bodyPayload.response_format = { type: 'json_object' };
+
+      const res = await fetch(XAI_CHAT_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${paidKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+        signal: AbortSignal.timeout(XAI_FETCH_MS),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error(`Paid Grok LLM error (${model}):`, res.status, errText.slice(0, 200));
+        try { lastError = JSON.parse(errText)?.error?.message || lastError; } catch {}
+        if (res.status === 400 && useFormat) continue;
+        break;
+      }
+      const data = parseLooseJSON((await res.json()).choices?.[0]?.message?.content || '');
+      if (!data) continue;
+      return { ok: true, data };
+    } catch (err) {
+      console.error(`Paid Grok LLM call failed (${model}):`, err);
+      lastError = err instanceof Error && err.name === 'TimeoutError'
+        ? 'Assistant took too long to respond'
+        : 'Could not reach the assistant';
+    }
+  }
+  return { ok: false, error: lastError };
+}
+
+function anthropicMessages(messages: ChatMsg[]) {
+  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  const turns = messages
+    .filter(m => m.role !== 'system')
+    .map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+  return { system: system || undefined, turns };
+}
+
+function anthropicError(body: string): string | null {
+  try {
+    const parsed = JSON.parse(body);
+    return parsed?.error?.message || null;
+  } catch {
+    return null;
+  }
+}
+
+async function chatViaPaidClaude(paidKey: string, messages: ChatMsg[]): Promise<ChatResult> {
+  const model = process.env.PAID_CLAUDE_MODEL || PAID_CLAUDE_DEFAULT_MODEL;
+  const { system, turns } = anthropicMessages(messages);
+  if (!turns.length) return { ok: false, error: 'Assistant unavailable' };
+
+  let lastError = 'Assistant unavailable';
+  let lastCode: 'rate_limited' | undefined;
+
+  for (const jsonHint of [true, false]) {
+    try {
+      const body: Record<string, unknown> = {
+        model,
+        max_tokens: 4096,
+        messages: turns,
+      };
+      if (system) {
+        body.system = jsonHint
+          ? `${system}\n\nReply with a single JSON object only. No markdown fences or commentary.`
+          : system;
+      }
+
+      const res = await fetch(ANTHROPIC_MESSAGES_URL, {
+        method: 'POST',
+        headers: {
+          'x-api-key': paidKey,
+          'anthropic-version': ANTHROPIC_VERSION,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(ANTHROPIC_FETCH_MS),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error(`Paid Claude LLM error (${model}):`, res.status, errText.slice(0, 200));
+        lastError = anthropicError(errText) || lastError;
+        if (res.status === 429) lastCode = 'rate_limited';
+        if (res.status === 400 && jsonHint) continue;
+        break;
+      }
+      const payload = await res.json();
+      const text = (payload.content || [])
+        .filter((b: { type?: string }) => b.type === 'text')
+        .map((b: { text?: string }) => b.text || '')
+        .join('');
+      const data = parseLooseJSON(text);
+      if (!data) continue;
+      return { ok: true, data };
+    } catch (err) {
+      console.error(`Paid Claude LLM call failed (${model}):`, err);
+      lastError = err instanceof Error && err.name === 'TimeoutError'
+        ? 'Assistant took too long to respond'
+        : 'Could not reach the assistant';
+    }
+  }
+  return { ok: false, error: lastError, code: lastCode };
+}
+
+async function chatViaFree(messages: ChatMsg[]): Promise<ChatResult> {
   const geminiKey = getEnvKey('GEMINI_API_KEY');
   const groqKey = getEnvKey('GROQ_API_KEY');
 
@@ -183,4 +300,31 @@ export async function chatJSON(messages: ChatMsg[]): Promise<ChatResult> {
   }
 
   return { ok: false, error: lastError, code: lastCode };
+}
+
+/** One JSON chat completion. Never throws — callers get a message they can show the user. */
+export async function chatJSON(messages: ChatMsg[], opts?: ChatJSONOptions): Promise<ChatResult> {
+  const paid = opts?.paid;
+  let triedPaid = false;
+
+  if (paid === 'grok') {
+    const key = getEnvKey('PAID_GROK_API_KEY');
+    if (key) {
+      triedPaid = true;
+      const grok = await chatViaPaidGrok(key, messages);
+      if (grok.ok) return grok;
+    }
+  } else if (paid === 'claude') {
+    const key = getEnvKey('PAID_CLAUDE_API_KEY');
+    if (key) {
+      triedPaid = true;
+      const claude = await chatViaPaidClaude(key, messages);
+      if (claude.ok) return claude;
+    }
+  }
+
+  const free = await chatViaFree(messages);
+  if (free.ok || !triedPaid) return free;
+
+  return { ok: false, error: free.error || 'Assistant unavailable', code: free.code };
 }
