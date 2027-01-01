@@ -18,9 +18,11 @@ import { formatTime, formatDay } from '@/lib/time';
 import { ownsItsFrame } from '@/lib/nav';
 import { useNavIntent } from '@/components/NavIntentContext';
 import {
-  JARVIS_HIGHPASS_HZ, JARVIS_MIC_CONSTRAINTS, jarvisSpeechDetected, meterSpeech,
+  JARVIS_HIGHPASS_HZ, JARVIS_MIC_CONSTRAINTS, emptySpeechGate, jarvisSpeechDetected,
+  meterSpeech, shouldUploadClip, speechGateSpoke, tickSpeechGate,
 } from '@/lib/jarvisMic';
 import { isJarvisLaunchUrl } from '@/lib/jarvisLaunch';
+import { pickJarvisGreeting } from '@/lib/jarvisGreeting';
 import { matchesHeyJarvis, type HeyJarvisMode } from '@/lib/heyJarvis';
 import { Capacitor } from '@capacitor/core';
 import { HeyJarvisNative } from '@/lib/native/heyJarvisPlugin';
@@ -32,15 +34,14 @@ import { hrefForSearchHit } from '@/lib/searchHrefs';
 type Mode = 'idle' | 'capturing';
 type Tab = 'chat' | 'sessions';
 
-const GREETING = "What's on your mind?";
 const NATIVE_MIC_RELEASE_MS = 320;
 const isNative = () => Capacitor.isNativePlatform();
 const nativeMicRelease = () =>
   isNative() ? new Promise<void>(r => { setTimeout(r, NATIVE_MIC_RELEASE_MS); }) : Promise.resolve();
 const BASE_SUGGESTIONS = ['What is urgent today?', 'What did I save this week?'];
 
-/** After you've spoken, this much quiet auto-sends. No speech yet → keep listening. */
-const SILENCE_MS = 5000;
+/** After you've spoken, this much quiet auto-sends. No speech yet → stop and wait for tap or Hey Jarvis. */
+const SILENCE_MS = 2000;
 const MIN_SPEECH_MS = 800;
 const MAX_RECORD_MS = 120_000;
 
@@ -93,6 +94,7 @@ export default function JarvisWidget() {
   const router = useRouter();
   const { effectivePath } = useNavIntent();
   const [open, setOpen] = useState(false);
+  const [greeting, setGreeting] = useState("What's up?");
   const [q, setQ] = useState('');
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -123,6 +125,8 @@ export default function JarvisWidget() {
    * run two sessions; this is that guard for the Android path, which has no Web Speech API.
    */
   const micBusy = useRef(false);
+  /** MediaRecorder clip uploads only when this is true at stop (speech + pause / cap / mic tap). */
+  const sendClipRef = useRef(false);
   const finalRef = useRef('');        // finals of the live recognition session, rebuilt each event
   const committedRef = useRef('');    // finals banked from earlier sessions this turn
   const silenceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -144,6 +148,7 @@ export default function JarvisWidget() {
   const wakeRecRef = useRef<any>(null);
   const wakeStoppingRef = useRef(false);
   const heyJarvisRef = useRef<HeyJarvisMode>('off');
+  const saveHeyJarvisRef = useRef(saveHeyJarvis);
   const openPanelRef = useRef<() => void>(() => {});
   const [wakeArmed, setWakeArmed] = useState(false);
   const setModeBoth = (m: Mode) => { modeRef.current = m; setMode(m); };
@@ -187,13 +192,20 @@ export default function JarvisWidget() {
 
   const stopListening = useCallback(() => {
     stoppingRef.current = true;
+    sendClipRef.current = false;
     clearSilence();
     try { recRef.current?.stop(); } catch {}
     if (mediaRef.current?.state === 'recording') mediaRef.current.stop();
     setModeBoth('idle');
   }, []);
 
+  const stopMedia = (reason: 'silence' | 'cap' | 'tap' | 'discard', rec: MediaRecorder) => {
+    sendClipRef.current = shouldUploadClip(heardRef.current, reason);
+    if (rec.state === 'recording') rec.stop();
+  };
+
   heyJarvisRef.current = heyJarvis;
+  saveHeyJarvisRef.current = saveHeyJarvis;
 
   const stopWakeWeb = useCallback(() => {
     wakeStoppingRef.current = true;
@@ -207,7 +219,8 @@ export default function JarvisWidget() {
       ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
       : null;
     if (!SR || Capacitor.isNativePlatform()) return;
-    if (openRef.current || heyJarvisRef.current !== 'open') return;
+    if (heyJarvisRef.current !== 'open') return;
+    if (modeRef.current === 'capturing' || speakingRef.current) return;
     if (document.visibilityState !== 'visible') return;
     stopWakeWeb();
     wakeStoppingRef.current = false;
@@ -216,13 +229,14 @@ export default function JarvisWidget() {
     rec.interimResults = true;
     rec.continuous = true;
     rec.onresult = (e: any) => {
-      if (speakingRef.current || openRef.current) return;
+      if (speakingRef.current || modeRef.current === 'capturing') return;
       for (let i = 0; i < e.results.length; i++) {
         if (!e.results[i]?.isFinal) continue;
         const t = e.results[i]?.[0]?.transcript as string | undefined;
         if (t && matchesHeyJarvis(t)) {
           stopWakeWeb();
-          openPanelRef.current();
+          if (openRef.current) listenAgainRef.current();
+          else openPanelRef.current();
           return;
         }
       }
@@ -232,7 +246,7 @@ export default function JarvisWidget() {
     };
     rec.onend = () => {
       if (wakeStoppingRef.current) return;
-      if (heyJarvisRef.current === 'open' && !openRef.current && document.visibilityState === 'visible') {
+      if (heyJarvisRef.current === 'open' && modeRef.current !== 'capturing' && !speakingRef.current && document.visibilityState === 'visible') {
         try { rec.start(); } catch { setWakeArmed(false); }
       }
     };
@@ -253,11 +267,13 @@ export default function JarvisWidget() {
 
   const resumeWake = useCallback(async () => {
     const mode = heyJarvisRef.current;
-    if (mode === 'off' || openRef.current) return;
+    if (mode === 'off') return;
+    if (modeRef.current === 'capturing' || speakingRef.current) return;
     if (Capacitor.isNativePlatform()) {
       try {
         await syncHeyJarvisNative(mode);
-        setWakeArmed(true);
+        const st = await HeyJarvisNative.getWakeStatus();
+        setWakeArmed(st.listening);
       } catch {
         setWakeArmed(false);
       }
@@ -276,6 +292,8 @@ export default function JarvisWidget() {
 
   /** Closes the mic first — Jarvis must never hear itself. Callers reopen it when they want you back. */
   const speak = useCallback(async (text: string) => {
+    speakingRef.current = true;
+    setSpeaking(true);
     stopListening();
     if (mutedRef.current || !text) { speakingRef.current = false; setSpeaking(false); return; }
     const spoken = speakable(text);
@@ -486,8 +504,14 @@ export default function JarvisWidget() {
 
     recRef.current = rec;
     try { rec.start(); } catch { return false; }
+    clearSilence();
+    silenceRef.current = setTimeout(() => {
+      if (heardRef.current) return;
+      loopRef.current = false;
+      stopListening();
+    }, SILENCE_MS);
     return true;
-  }, [armSubmit, hasTTS]);
+  }, [armSubmit, hasTTS, stopListening]);
 
   /** Fallback for the Android app (no Web Speech API): tap-to-talk, stops on silence. */
   const useJarvisMic = !isNative() && hasSR;
@@ -521,13 +545,20 @@ export default function JarvisWidget() {
         stream.getTracks().forEach(t => t.stop());
         recordStream.getTracks().forEach(t => t.stop());
         setModeBoth('idle');
+        const send = sendClipRef.current;
+        sendClipRef.current = false;
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        if (blob.size < 1200) { setQ(''); return; }
+        if (!send || blob.size < 1200) {
+          setQ('');
+          if (!heardRef.current) loopRef.current = false;
+          return;
+        }
         setQ('Transcribing…'); setBusy(true);
         const t0 = performance.now();
         const fd = new FormData(); fd.append('audio', blob, 'q.webm');
         const tr = await transcribeQuestion(fd);
         setBusy(false);
+        if (!openRef.current) { setQ(''); return; }
         if (tr.success && tr.text) { setQ(tr.text); ask(tr.text); }
         else if (tr.error) {   // rate limit or server error — stop, don't retry straight into it
           setQ('');
@@ -538,13 +569,15 @@ export default function JarvisWidget() {
         else { setQ(''); speak("Sorry, I didn't catch that."); }
       };
       mediaRef.current = rec;
+      sendClipRef.current = false;
+      setHeardBoth(false);
       setModeBoth('capturing');
       rec.start();
 
       const buf = new Uint8Array(analyser.fftSize);
       const startedAt = Date.now();
       let quietSince: number | null = null;
-      let spoke = false;
+      let gate = emptySpeechGate();
 
       let released = false;
       const release = () => {
@@ -558,11 +591,27 @@ export default function JarvisWidget() {
         analyser.getByteTimeDomainData(buf);
         const { peak, rms } = meterSpeech(buf);
         const now = Date.now();
-        if (jarvisSpeechDetected(peak, rms)) { spoke = true; quietSince = null; }
-        else if (quietSince === null) quietSince = now;
+        gate = tickSpeechGate(gate, jarvisSpeechDetected(peak, rms), now);
+        if (speechGateSpoke(gate)) {
+          if (!heardRef.current) setHeardBoth(true);
+          quietSince = null;
+        } else if (heardRef.current && quietSince === null) {
+          quietSince = now;
+        }
 
-        if (spoke && quietSince && now - startedAt > MIN_SPEECH_MS && now - quietSince > SILENCE_MS) { rec.stop(); release(); return; }
-        if (now - startedAt > MAX_RECORD_MS) { rec.stop(); release(); return; }
+        if (!heardRef.current) {
+          const lastSound = gate.lastVoicedAt != null ? gate.lastVoicedAt : startedAt;
+          if (now - lastSound > SILENCE_MS) {
+            loopRef.current = false;
+            stopMedia('discard', rec); release(); return;
+          }
+        }
+        if (heardRef.current && quietSince && now - startedAt > MIN_SPEECH_MS && now - quietSince > SILENCE_MS) {
+          stopMedia('silence', rec); release(); return;
+        }
+        if (now - startedAt > MAX_RECORD_MS) {
+          stopMedia(heardRef.current ? 'cap' : 'discard', rec); release(); return;
+        }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -576,6 +625,11 @@ export default function JarvisWidget() {
   // Mic button: start listening; once you've spoken it doubles as "send now"
   const micTap = () => {
     if (mode === 'capturing') {
+      if (mediaRef.current?.state === 'recording') {
+        if (heardRef.current) stopMedia('tap', mediaRef.current);
+        else { loopRef.current = false; stopMedia('discard', mediaRef.current); }
+        return;
+      }
       if (heardRef.current) { clearSilence(); submitNow(); return; }   // mid-sentence: send what you said
       loopRef.current = false;                                          // silent tap = mic off, conversation over
       stopListening();
@@ -585,16 +639,23 @@ export default function JarvisWidget() {
     setVoiceBlocked(false);
     retriedRef.current = false;
     loopRef.current = true;
-    if (useJarvisMic) startRecognition();
-    else recordOnce();
+    void pauseWake().then(() => {
+      if (!openRef.current) return;
+      if (useJarvisMic) startRecognition();
+      else recordOnce();
+    });
   };
 
   // Reopen the mic after each answer so you can just keep talking.
   const listenAgain = useCallback(() => {
-    if (!openRef.current || !loopRef.current) return;
-    if (useJarvisMic) startRecognition();
-    else recordOnce();
-  }, [useJarvisMic, startRecognition, recordOnce]);
+    if (!openRef.current) return;
+    loopRef.current = true;
+    void pauseWake().then(() => {
+      if (!openRef.current || !loopRef.current) return;
+      if (useJarvisMic) startRecognition();
+      else recordOnce();
+    });
+  }, [useJarvisMic, startRecognition, recordOnce, pauseWake]);
 
   useEffect(() => {
     listenAgainRef.current = listenAgain;
@@ -613,6 +674,7 @@ export default function JarvisWidget() {
     if (openRef.current) return;
     await pauseWake();
     await nativeMicRelease();
+    setGreeting(pickJarvisGreeting());
     setOpen(true);
     openRef.current = true;
     sharedOutRef.current = false;
@@ -633,7 +695,7 @@ export default function JarvisWidget() {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    speak(GREETING).then(() => { if (!cancelled) listenAgainRef.current(); });
+    speak(greeting).then(() => { if (!cancelled) listenAgainRef.current(); });
     return () => { cancelled = true; };
     // Only when the overlay opens. `speak` is from this render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -644,10 +706,11 @@ export default function JarvisWidget() {
   useEffect(() => () => { stopListening(); stopSpeaking(); stopWakeWeb(); void stopHeyJarvisNative(); }, [stopListening, stopSpeaking, stopWakeWeb]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || open) return;
+    if (status !== 'authenticated') return;
     if (heyJarvis === 'off') { void pauseWake(); return; }
+    if (mode === 'capturing' || speaking) { void pauseWake(); return; }
     void resumeWake();
-  }, [heyJarvis, status, open, pauseWake, resumeWake]);
+  }, [heyJarvis, status, open, mode, speaking, pauseWake, resumeWake]);
 
   useEffect(() => {
     const onVis = () => {
@@ -660,23 +723,37 @@ export default function JarvisWidget() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [startWakeWeb, stopWakeWeb]);
 
+  const pauseWakeRef = useRef(pauseWake);
+  pauseWakeRef.current = pauseWake;
+
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let remWake: { remove: () => Promise<void> } | undefined;
     let remStop: { remove: () => Promise<void> } | undefined;
+    let remUnavail: { remove: () => Promise<void> } | undefined;
     (async () => {
       remWake = await HeyJarvisNative.addListener('wake', async () => {
-        if (openRef.current) return;
-        await pauseWake();
+        await pauseWakeRef.current();
         await nativeMicRelease();
+        if (openRef.current) {
+          listenAgainRef.current();
+          return;
+        }
         openPanelRef.current();
       });
       remStop = await HeyJarvisNative.addListener('stopped', () => {
-        void saveHeyJarvis('off');
+        void saveHeyJarvisRef.current('off');
+      });
+      remUnavail = await HeyJarvisNative.addListener('unavailable', () => {
+        setWakeArmed(false);
       });
     })();
-    return () => { void remWake?.remove(); void remStop?.remove(); };
-  }, [pauseWake, saveHeyJarvis]);
+    return () => {
+      void remWake?.remove();
+      void remStop?.remove();
+      void remUnavail?.remove();
+    };
+  }, []);
 
   // Esc closes the assistant; translucent backdrop stays tappable only on ✕ / FAB / system back.
   useEffect(() => {
@@ -882,7 +959,7 @@ export default function JarvisWidget() {
           <div className="jarvis-body">
             {msgs.length === 0 && (
               <div>
-                <p style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: '4px' }}>{GREETING}</p>
+                <p style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: '4px' }}>{greeting}</p>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
                   Tap the mic and ask, or tap one:
                 </p>
