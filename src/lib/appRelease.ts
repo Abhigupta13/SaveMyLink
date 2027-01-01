@@ -42,12 +42,12 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 11,
-  versionName: '1.7.0',
+  versionCode: 12,
+  versionName: '1.8.0',
   notes: [
+    'Say Hey Jarvis to open the assistant — turn it on in Profile and choose how long it listens.',
+    'Keep listening runs in the background on Android with a Stop button on the notification.',
     'Long-press the app icon and tap Ask Jarvis — it opens already listening.',
-    'Jarvis voice ignores more room noise when you speak on the phone.',
-    'Sign in with Google from the account picker on your phone — no Chrome tab for sign-in.',
   ],
 };
 

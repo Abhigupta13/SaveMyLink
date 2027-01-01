@@ -12,8 +12,8 @@ Snapshot: 24 October 2026. Package `allyouneed` at `0.1.0`.
 | Auth | NextAuth 4.24 (`src/lib/auth.ts`) |
 | Files | The user's Google Drive (`src/lib/storage.ts`). Not S3 |
 | Email | Nodemailer (`src/lib/mailer.ts`). If SMTP is unset, the message is logged |
-| AI | Gemini (chat, MOM audio, receipt extract), Groq (fallback chat, Whisper), Sarvam (optional paid speech-to-text) |
-| Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app`. Offline list snapshots (50 MB cap, allowlisted fields, kinds include `locker` metadata only): `src/lib/offlineSnapshot.ts` + `offlineSnapshotBudget.ts`; Android `@capacitor/filesystem` (`Directory.Data`); web fallback IndexedDB. Opened file bytes: `src/lib/offlineFileCache.ts`. Cold start viewer: `capacitor-web/offline.html` |
+| AI | Gemini (chat, MOM audio, receipt extract), Groq (fallback chat, Whisper), optional paid xAI Grok or Anthropic Claude for Jarvis chat only, Sarvam (optional paid speech-to-text) |
+| Phone | Capacitor 8. WebView loads the hosted site. App id `com.allyouneed.app`. Offline list snapshots (50 MB cap, allowlisted fields, kinds include `locker` metadata only): `src/lib/offlineSnapshot.ts` + `offlineSnapshotBudget.ts`; Android `@capacitor/filesystem` (`Directory.Data`); web fallback IndexedDB. Opened file bytes: `src/lib/offlineFileCache.ts`. Cold start viewer: `capacitor-web/offline.html`. Optional **Hey Jarvis**: on-device phrase match in `src/lib/heyJarvis.ts`; web uses Web Speech while the tab is visible; Android uses `HeyJarvisPlugin` / `HeyJarvisService` (foreground microphone) — wake audio is not sent to Groq |
 | Maps (My Journey) | MapLibre GL 6 (`maplibre-gl`), worker copied to `public/maplibre/` on `predev` / `prebuild` (`scripts/copy-maplibre-worker.mjs`). Raster satellite tiles (EOX) or OpenFreeMap street style. Logic in `src/lib/journey/` |
 | Video (My Journey) | Mediabunny encodes H.264 from a canvas on the device (`src/lib/journey/exportVideo.ts`). No server upload |
 | Timeline ZIP | `fflate` unpacks a phone export ZIP client-side (`src/lib/journey/readTimelineFile.ts`) |
@@ -95,6 +95,7 @@ All schemas are in `src/lib/models/`.
 | Contact | Address book |
 | Suggestion | Feedback, including screenshot metadata |
 | JarvisSession | Assistant transcript per user |
+| AppSettings | Singleton `_id: app` — global Jarvis chat mode (`jarvisPaid`: `grok` \| `claude`; legacy `jarvisPaidGrok`) |
 | NativeAuthCode | One-time code for Android Google sign-in. TTL index |
 
 Personal rows are owned by `userId` and have no `projectId`. Shared rows carry `projectId`. A row with a `projectId` cannot be private (`src/lib/privacy.ts`).
@@ -148,6 +149,7 @@ The server stores a Drive refresh token, so "files live in your Drive" is not "w
 
 - **Gemini** — Jarvis and MOM extraction (`src/lib/llm.ts`), MOM audio up to the size Gemini accepts (`src/lib/geminiAudio.ts`), expense receipts (`src/lib/expenseExtract.ts`). Model from `GEMINI_MODEL`, default `gemini-3.6-flash`.
 - **Groq** — chat fallback, Whisper for MOM when Gemini audio is not the path, Jarvis voice transcription.
+- **Paid Jarvis (admin)** — Global choice on `/admin`: **Free** (Gemini then Groq), **Paid Grok** (`PAID_GROK_API_KEY` → `api.x.ai`, default model `grok-4.3`), or **Paid Claude** (`PAID_CLAUDE_API_KEY` → Anthropic Messages API, default `claude-haiku-5-5`). Paid failure falls back to Gemini then Groq. Not Cursor dashboard keys. MOM extract and receipts stay on Gemini/Groq.
 - **Sarvam** — batch speech-to-text for Hindi and Hinglish when the user has a key or an admin grant (`src/lib/sarvam.ts`).
 - **Jarvis cap** — `JARVIS_DAILY_LIMIT = 100` in `src/lib/jarvisLimit.ts`, counted in the asker's timezone (`Asia/Kolkata` if unknown). The shared Gemini/Groq free keys are the real ceiling.
 - **Jarvis mic (Whisper path)** — `src/lib/jarvisMic.ts`: `getUserMedia` with echo cancellation, noise suppression, and auto-gain; high-pass before MediaRecorder and VAD in `JarvisWidget.tsx`. Web Speech path unchanged (browser-owned NS).
@@ -175,6 +177,8 @@ No `.env.example`. Set these on the host. Do not commit values.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in and Drive |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini |
 | `GROQ_API_KEY` | Groq |
+| `PAID_GROK_API_KEY`, `PAID_GROK_MODEL` | Optional xAI key when admin sets Paid Grok (default `grok-4.3`) |
+| `PAID_CLAUDE_API_KEY`, `PAID_CLAUDE_MODEL` | Optional Anthropic key when admin sets Paid Claude (default `claude-haiku-5-5`) |
 | `SARVAM_API_KEY` | Founder Sarvam billing for admin grants |
 | `SARVAM_ENABLED_EMAILS` | Deprecated allowlist. Prefer the admin toggle |
 | `ADMIN_EMAILS` | Who may open `/admin`. Overrides the code default. Empty string means nobody |
@@ -192,7 +196,7 @@ Google Cloud redirect URIs that must exist: `/api/auth/callback/google` and `/ap
 
 `capacitor.config.ts` sets `server.url` to the production origin so Capacitor plugins inject on the live site. Offline cold start: `MainActivity` loads bundled `capacitor-web/index.html?offline=1`. `CAP_SERVER_URL` overrides the origin for device testing: https for a tunnel, or `http://localhost` for a USB phone through `adb reverse` (the only case that enables cleartext). The `run-android-usb` skill builds and installs the USB version, then syncs back to production. Deep link scheme: `com.allyouneed.app://`. Launcher static shortcut **Ask Jarvis** in `android/app/src/main/res/xml/shortcuts.xml` opens `com.allyouneed.app://jarvis`; `JarvisWidget` handles it via `@capacitor/app` (`src/lib/jarvisLaunch.ts`).
 
-Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `GoogleSignIn` (`GoogleSignInPlugin`, Credential Manager) returns a Google ID token for `GOOGLE_CLIENT_ID` as server client id; TS in `src/lib/native/googleSignIn.ts`; server `verifyGoogleIdToken` + NextAuth `google-id-token`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Saved SMS in Mongo: model `src/lib/models/SavedSms.ts`, actions `src/actions/savedSms.ts`, stable dedupe `src/lib/smsSourceKey.ts`, inbox UI `src/app/sms-inbox/page.tsx`. In-app `AppUpdate` (`AppUpdatePlugin` + `ApkInstaller`) downloads `public/app-debug.apk` from the production host only and launches the system installer; `REQUEST_INSTALL_PACKAGES` in the manifest; bridge in `src/lib/native/appUpdate.ts` and `UpdateBanner.tsx`. Drive consent still uses `@capacitor/browser` Custom Tab + `native-handoff` / handoff token. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
+Plugins: `@capacitor/app`, `browser`, `local-notifications`, `preferences`, `share`, `@mindlib-capacitor/send-intent`. In-app `GoogleSignIn` (`GoogleSignInPlugin`, Credential Manager) returns a Google ID token for `GOOGLE_CLIENT_ID` as server client id; TS in `src/lib/native/googleSignIn.ts`; server `verifyGoogleIdToken` + NextAuth `google-id-token`. In-app `SmsInbox` (Java, `com.allyouneed.app.SmsInboxPlugin`) reads classic SMS for `/sms-inbox` (`listInbox`, `requestSmsAccess` with `@PermissionCallback`, `openAppSettings`, optional `startListening` for `smsReceived`); TS bridge in `src/lib/native/smsInbox.ts`. Saved SMS in Mongo: model `src/lib/models/SavedSms.ts`, actions `src/actions/savedSms.ts`, stable dedupe `src/lib/smsSourceKey.ts`, inbox UI `src/app/sms-inbox/page.tsx`. Jarvis `gatherContext` loads SavedSms (Private Safe via `assistantFilter`); it does not load Card or Digi Locker Document rows. In-app `AppUpdate` (`AppUpdatePlugin` + `ApkInstaller`) downloads `public/app-debug.apk` from the production host only and launches the system installer; `REQUEST_INSTALL_PACKAGES` in the manifest; bridge in `src/lib/native/appUpdate.ts` and `UpdateBanner.tsx`. Drive consent still uses `@capacitor/browser` Custom Tab + `native-handoff` / handoff token. Browser-only fixture: `?smsMock=1` on localhost via `src/lib/smsInboxMock.ts`.
 
 **Google Cloud (Android native sign-in):** create an **Android** OAuth client with package `com.allyouneed.app` and SHA-1 of the APK signing key (`android/keystore/debug.keystore`, alias `savemylink`, password `android`). Current debug SHA-1: `CC:94:87:0D:20:47:3C:4F:C9:E8:70:9E:2C:FD:D6:16:B7:B6:C2:D9`. Keep the existing **Web** client for website sign-in, redirect URIs, and Drive; the ID token audience remains `GOOGLE_CLIENT_ID` from that web client.
 

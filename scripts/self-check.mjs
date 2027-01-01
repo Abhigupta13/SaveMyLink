@@ -986,6 +986,10 @@ assert.ok(!AUDIO_MODELS.includes('gemini-3.5-flash'), '3.5 transliterates Englis
   const jarvis = readFileSync(new URL('../src/actions/jarvis.ts', import.meta.url), 'utf8');
   assert.ok(jarvis.includes('assistantFilter('), 'Jarvis adds rather than swaps');
   assert.ok(!jarvis.includes('privateFilter('), 'and never borrows the list rule, which would blind it to normal work');
+  assert.ok(/SavedSms\.find\(/.test(jarvis), 'Jarvis reads messages saved from SMS');
+  assert.ok(!/Doc\.find\(/.test(jarvis) && !jarvis.includes('fillDocumentText'), 'Jarvis does not load Digi Locker files');
+  assert.ok(!jarvis.includes('Card.find'), 'Jarvis does not load cards');
+  assert.ok(!jarvis.includes('delete_document'), 'Jarvis cannot delete Digi Locker files');
 
   // The weekly digest is an email and a glance panel — there is no safe to unlock on a cron run,
   // so it is permanently the locked view, for tasks as well as the links it always withheld.
@@ -1212,6 +1216,8 @@ assert.ok(!AUDIO_MODELS.includes('gemini-3.5-flash'), '3.5 transliterates Englis
   // The manual must never contradict /terms — the Private Safe is a lock on a screen, not crypto.
   assert.ok(/not encryption/.test(HOW_IT_WORKS), 'the manual repeats the honest Private Safe line');
   assert.ok(/a link is always private/.test(HOW_IT_WORKS), 'the manual states that a link is always private');
+  assert.ok(/messages saved from SMS/.test(HOW_IT_WORKS), 'the manual says Jarvis can read saved SMS');
+  assert.ok(/cannot see Digi Locker files or card numbers/.test(HOW_IT_WORKS), 'the manual keeps Digi Locker and cards off Jarvis');
   assert.ok(EXTRA_PAGES.every(p => p.href.startsWith('/')), 'every extra destination is an in-app route');
 }
 

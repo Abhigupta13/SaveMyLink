@@ -26,6 +26,7 @@ The web app and the APK are not the same release. Almost every product change sh
 | [business.md](business.md) | Who it is for, money, distribution, AI cost |
 | [access.md](access.md) | Sign-in, project roles, Private Safe, admin, limits |
 | [versions.md](versions.md) | What changed, dated |
+| [crud-gaps.md](crud-gaps.md) | Vault CRUD / nested-tab UX checklist (engineering; not product spec) |
 
 ## Keeping these current
 

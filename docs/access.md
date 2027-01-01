@@ -66,7 +66,7 @@ Personal record (no `projectId`): only the `userId` on the row. A missing projec
 
 ## Private Safe
 
-A 4-digit PIN on the user. It hides and shows **personal** private rows (links, categories, notes, tasks, meetings, documents, contacts, expenses, cards). It is not encryption. `/terms` says the operator can read stored content, including the safe. Jarvis is not given card values, locked or unlocked.
+A 4-digit PIN on the user. It hides and shows **personal** private rows (links, categories, notes, tasks, meetings, documents, contacts, expenses, cards, saved SMS). It is not encryption. `/terms` says the operator can read stored content, including the safe. Jarvis is not given card values or Digi Locker file contents, locked or unlocked.
 
 Rules in `src/lib/privacy.ts`:
 
@@ -109,7 +109,9 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 | Ordinary upload | 4MB | `src/lib/storage.ts` |
 | Meeting audio action | 30MB body limit | `next.config.ts` |
 
-There is no feature-flag service. Per-user switches that exist: `jarvisConfirmShared`, intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`, `journey`). Those six hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all six are on.
+There is no feature-flag service. **Jarvis chat** Free vs Paid Grok vs Paid Claude is global on `/admin` (`AppSettings.jarvisPaid`; default Free). Each paid mode needs its matching env key on the server.
+
+Per-user switches that exist: `jarvisConfirmShared`, `heyJarvis` (`off`, `open`, or `running` — wake phrase listening; absent reads as off), intro and tour flags, `shareNoticeSeen`, admin Sarvam grant, suspension, and `hiddenFeatures` (`expenses`, `mom`, `projects`, `cards`, `import`, `journey`). Those six hide the screen for that person only. The records stay, and a direct URL shows that the screen is off. Absent means all six are on.
 
 **My Journey** is session-gated like the rest of the app. Timeline files and exported videos are processed on the device only; cleaned journeys sit in IndexedDB keyed by user id and are wiped on identity change (`clearAllJourneys` in `finishIdentityChange`). Map tile requests go to the basemap provider and reveal which areas were viewed. Jarvis does not read journey data.
 
@@ -125,7 +127,7 @@ There is no feature-flag service. Per-user switches that exist: `jarvisConfirmSh
 - **Who:** Signed-in user. **Inbox** (read classic SMS) is native APK only. **Saved** (messages stored in the account) works on the web and in the APK.
 - **When:** Inbox listing only after the user opens `/sms-inbox`, taps **Allow SMS access**, and grants `READ_SMS` / `RECEIVE_SMS` at runtime. `RECEIVE_SMS` refreshes the list when a new text arrives; listing uses `READ_SMS` only. Returning from app settings re-checks permission automatically.
 - **What leaves the phone:** Nothing until the user explicitly saves a message (swipe right, Save button, or bulk save). Saved SMS text is stored in MongoDB (`SavedSms`) for that `userId` only. Convert to note, task, or expense is optional and creates a separate vault record; the saved SMS row remains.
-- **Private Safe:** Saved SMS rows follow `privateFilter` like personal contacts. Jarvis does not read saved SMS in this release.
+- **Private Safe:** Saved SMS rows follow `privateFilter` like personal contacts. Jarvis can read saved SMS (not the phone inbox) under the same Private Safe rule as other personal rows.
 - **What is not read:** RCS / Google Messages chat threads that are not stored as classic SMS in the Telephony provider. No full inbox sync.
 - **Fallback:** Share plain text from another app to `/capture` (no SMS permission).
 - **Local state:** Per-account dismissed device message ids and swipe-hint flag (`src/lib/smsInboxLocal.ts`, `@capacitor/preferences`). Legacy on-device “saved to note” marks still hide those inbox rows until cleared.

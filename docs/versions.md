@@ -18,6 +18,15 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 1 Jan 2027 — Admin **Jarvis chat** Free, Paid Grok, or Paid Claude (global); keys `PAID_GROK_API_KEY` / `PAID_CLAUDE_API_KEY`; Free stays Gemini then Groq. Updated `docs/tech.md`, `docs/access.md`, `docs/business.md`, and `/terms`.
+- 1 Jan 2027 — Vault lists share PageHeader/tabs/sheets, confirm on destructive actions, `?id=` / `?section=` deep links from search, digest, SMS, and notifications; categories and locker rename; Jarvis `update_link`. Updated `docs/features.md` and `docs/crud-gaps.md`.
+- 1 Jan 2027 — Project group chat is pinned between the app header and bottom bar so the composer stays visible; opening chat reloads the thread. Updated `docs/features.md`.
+- 1 Jan 2027 — Project group chat opens as a full remaining-viewport room (compact header, date chips, in-bubble timestamps, pill composer); still no push. Updated `docs/features.md`.
+- 1 Jan 2027 — Jarvis saves personal writes immediately; unclear tasks/notes are asked again (no 5s hold). Shared-group confirm unchanged. Updated `docs/features.md`.
+- 1 Jan 2027 — Phone bottom bar is Home, Cards, Notes, Tasks, and Profile. Meetings and Expenses stay on Home. Updated `docs/features.md`.
+- 1 Jan 2027 — Jarvis can answer from saved SMS (and the rest of the vault) but not Digi Locker files or cards. Updated `docs/features.md`, `docs/access.md`, `docs/tech.md`, and `/terms`.
+- 1 Jan 2027 — Profile **Hey Jarvis** (off by default): This app or Android Keep listening; admin links sit above About. APK `12` / `1.8.0`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
+- 1 Jan 2027 — Save from SMS: scrolling no longer opens a message; Select all; selection tray with Save / Remove. Updated `docs/features.md`.
 - 1 Jan 2027 — In-app APK update refuses a file that is not newer than the installed app, and the banner re-checks on resume so a successful install hides it. Updated `docs/access.md`.
 - 1 Jan 2027 — Jarvis: quieter phone voice (browser AEC/NS on the Whisper path), Android long-press **Ask Jarvis** shortcut (`com.allyouneed.app://jarvis`), daily cap 100 per user (APK `11` / `1.7.0`). Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `docs/business.md`.
 - 28 Dec 2026 — `CAP_SERVER_URL` accepts `http://localhost` so a USB phone can run the Android app against the local dev server; published builds are unchanged. Updated `docs/tech.md`.

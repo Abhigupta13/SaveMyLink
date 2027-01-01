@@ -15,7 +15,7 @@ Personal capture (links, notes, expenses, reminders) is the adoption path, not a
 There is no billing, no plan, and no paywall in the app.
 
 - The website and the APK are free to use.
-- Gemini and Groq run on the founder's keys, shared by every user.
+- Gemini and Groq run on the founder's keys, shared by every user. Optional paid Grok or Claude for Jarvis is off by default; when an admin turns a paid mode on, it bills that provider's key, not the shared free Gemini/Groq pool.
 - Sarvam (better Hindi/Hinglish transcription) is either the user's own key, billed by Sarvam to them, or an admin grant that spends the founder's Sarvam key.
 - Files sit in the user's Google Drive, so the app does not pay a storage bill. The cost moved to their Drive quota.
 - Email is whatever SMTP account is configured.
