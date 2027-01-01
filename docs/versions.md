@@ -18,6 +18,10 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 1 Jan 2027 — Jarvis greeting changes with time of day and a few moments (weekend, Friday, New Year), not one fixed “What's up?”. Updated `docs/features.md`.
+- 1 Jan 2027 — Hey Jarvis from the background opens the overlay and greets “What's up?”; two seconds of silence stops listening until a tap or another wake (APK `18` / `2.0.5`). Updated `docs/features.md` and `docs/tech.md`.
+- 1 Jan 2027 — Jarvis voice: do not upload silence; Whisper no longer echoes “Transcribe in Devanagari” as a question. Updated `docs/features.md` and `docs/tech.md`.
+- 1 Jan 2027 — Hey Jarvis on Android: on-device wake only (12+), manifest speech queries, adjacent phrase match, honest listening state, Keep listening tap notification, Profile Download voice (APK `17` / `2.0.4`). Updated `docs/features.md` and `docs/tech.md`.
 - 1 Jan 2027 — Jarvis on Android speaks on Hey Jarvis and on replies (native TTS), hands off the mic before listening, and Hey Jarvis no longer ducks music or restarts like an on/off switch (APK `16` / `2.0.3`). Updated `docs/features.md` and `docs/tech.md`.
 - 1 Jan 2027 — Jarvis overlay closes only with ✕, back, or the Jarvis button — not a tap on the page underneath. Updated `docs/features.md`.
 - 1 Jan 2027 — Jarvis opens as a translucent overlay over the current screen so you can read both sides of the talk (live caption while listening). Updated `docs/features.md`.

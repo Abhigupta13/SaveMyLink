@@ -42,12 +42,14 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 16,
-  versionName: '2.0.3',
+  versionCode: 18,
+  versionName: '2.0.5',
   notes: [
+    'Hey Jarvis opens Jarvis and says what’s up — including when the app is in the background.',
+    'If you stay quiet for two seconds, Jarvis stops listening until you tap or say Hey Jarvis again.',
+    'Hey Jarvis wakes reliably on Android 12+ with on-device listening only.',
+    'Profile shows when the English voice model is missing and offers Download voice.',
     'Jarvis speaks when you say Hey Jarvis and when it answers on the phone.',
-    'Hey Jarvis no longer ducks your music or flips listening on and off by itself.',
-    'Hey Jarvis no longer plays the Android listening chime on a loop.',
     'Say Hey Jarvis to open the assistant — turn it on in Profile and choose how long it listens.',
     'Save bank and OTP SMS to your vault from the inbox; bulk save and swipe actions on the list.',
     'Long-press the app icon and tap Ask Jarvis — it opens already listening.',
