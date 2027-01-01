@@ -42,11 +42,12 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 12,
-  versionName: '1.8.0',
+  versionCode: 13,
+  versionName: '2.0.0',
   notes: [
     'Say Hey Jarvis to open the assistant — turn it on in Profile and choose how long it listens.',
-    'Keep listening runs in the background on Android with a Stop button on the notification.',
+    'Save bank and OTP SMS to your vault from the inbox; bulk save and swipe actions on the list.',
+    'Home, Cards, Notes, Tasks, and Profile on the bottom bar; vault lists share the same header and deep links.',
     'Long-press the app icon and tap Ask Jarvis — it opens already listening.',
   ],
 };

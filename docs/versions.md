@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `11` / `1.7.0`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `13` / `2.0.0`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.
@@ -25,7 +25,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 - 1 Jan 2027 — Jarvis saves personal writes immediately; unclear tasks/notes are asked again (no 5s hold). Shared-group confirm unchanged. Updated `docs/features.md`.
 - 1 Jan 2027 — Phone bottom bar is Home, Cards, Notes, Tasks, and Profile. Meetings and Expenses stay on Home. Updated `docs/features.md`.
 - 1 Jan 2027 — Jarvis can answer from saved SMS (and the rest of the vault) but not Digi Locker files or cards. Updated `docs/features.md`, `docs/access.md`, `docs/tech.md`, and `/terms`.
-- 1 Jan 2027 — Profile **Hey Jarvis** (off by default): This app or Android Keep listening; admin links sit above About. APK `12` / `1.8.0`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
+- 1 Jan 2027 — Profile **Hey Jarvis** (off by default): This app or Android Keep listening; admin links sit above About. APK `13` / `2.0.0`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 1 Jan 2027 — Save from SMS: scrolling no longer opens a message; Select all; selection tray with Save / Remove. Updated `docs/features.md`.
 - 1 Jan 2027 — In-app APK update refuses a file that is not newer than the installed app, and the banner re-checks on resume so a successful install hides it. Updated `docs/access.md`.
 - 1 Jan 2027 — Jarvis: quieter phone voice (browser AEC/NS on the Whisper path), Android long-press **Ask Jarvis** shortcut (`com.allyouneed.app://jarvis`), daily cap 100 per user (APK `11` / `1.7.0`). Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `docs/business.md`.
