@@ -19,32 +19,26 @@ function fold(s: string): string {
     .trim();
 }
 
-const WAKE_PREFIXES = ['hey', 'ok', 'okay', 'he', 'hay', 'oi', 'oye', 'sun', 'listen'];
+const WAKE_PREFIXES = new Set(['hey', 'hay', 'ok', 'okay', 'oi', 'oye']);
 const JARVIS_FORMS = ['jarvis', 'jarves', 'jarwis', 'jarwees', 'djarvis'];
 
-function hasJarvisToken(folded: string): boolean {
-  const tokens = folded.split(' ');
-  return tokens.some(t => JARVIS_FORMS.some(j => t === j || t.startsWith(j))) || folded.includes('jarvis');
+function isJarvisToken(token: string): boolean {
+  return JARVIS_FORMS.some(j => token === j || token.startsWith(j));
 }
 
-function hasWakePrefix(folded: string): boolean {
-  const tokens = folded.split(' ');
-  if (!tokens.length) return false;
-  return WAKE_PREFIXES.some(p => tokens[0] === p || tokens[0].startsWith(p));
-}
-
-/** True when the transcript is meant to open Jarvis — not bare "jarvis" alone. */
+/**
+ * Open only on an explicit wake + name ("hey jarvis", "ok jarvis").
+ * Bare "jarvis", "hello jarvis", and random speech before the name must not open the panel.
+ */
 export function matchesHeyJarvis(transcript: string): boolean {
   const folded = fold(transcript);
   if (!folded) return false;
-  if (!hasJarvisToken(folded)) return false;
-  if (hasWakePrefix(folded)) return true;
-  if (folded.startsWith('jarvis ') || folded === 'jarvis') return false;
-  // "hello jarvis", "excuse me jarvis"
-  const idx = folded.indexOf('jarvis');
-  if (idx > 0) {
-    const before = folded.slice(0, idx).trim();
-    if (before.length >= 2) return true;
+  const tokens = folded.split(' ');
+  if (tokens.length < 2) return false;
+  if (!WAKE_PREFIXES.has(tokens[0])) return false;
+  const until = Math.min(tokens.length, 4);
+  for (let i = 1; i < until; i++) {
+    if (isJarvisToken(tokens[i])) return true;
   }
   return false;
 }

@@ -29,4 +29,10 @@ describe('matchesHeyJarvis', () => {
     expect(matchesHeyJarvis('what time is it')).toBe(false);
     expect(matchesHeyJarvis('')).toBe(false);
   });
+
+  test('does not wake on jarvis without hey/ok', () => {
+    expect(matchesHeyJarvis('hello jarvis')).toBe(false);
+    expect(matchesHeyJarvis('the jarvis')).toBe(false);
+    expect(matchesHeyJarvis('is jarvis ready')).toBe(false);
+  });
 });
