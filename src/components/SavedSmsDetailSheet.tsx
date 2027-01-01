@@ -71,16 +71,22 @@ export default function SavedSmsDetailSheet({
       ? 'Note'
       : row.convertedTo.kind === 'task'
         ? 'Task'
-        : 'Expense'
+        : row.convertedTo.kind === 'contact'
+          ? 'Contact'
+          : 'Expense'
     : null;
 
-  const convertedHref = row.convertedTo
-    ? row.convertedTo.kind === 'note'
-      ? '/notes'
-      : row.convertedTo.kind === 'task'
-        ? '/tasks'
-        : '/expenses'
-    : null;
+  const rid = row.convertedTo?.recordId;
+  const convertedHref =
+    row.convertedTo && rid
+      ? row.convertedTo.kind === 'note'
+        ? `/notes?id=${rid}`
+        : row.convertedTo.kind === 'task'
+          ? `/tasks?id=${rid}`
+          : row.convertedTo.kind === 'contact'
+            ? `/contacts?id=${rid}`
+            : `/expenses?id=${rid}`
+      : null;
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>

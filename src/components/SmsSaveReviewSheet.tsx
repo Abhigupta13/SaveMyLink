@@ -65,6 +65,7 @@ export default function SmsSaveReviewSheet({
   const save = async () => {
     setSaving(true);
     try {
+      let contactRecordId: string | undefined;
       if (addContact && !contact && message.address) {
         const name = newContactName.trim() || senderLabel;
         const cr = await createContact({ name, phone: message.address, isPrivate });
@@ -73,6 +74,7 @@ export default function SmsSaveReviewSheet({
           setSaving(false);
           return;
         }
+        contactRecordId = cr.contact?._id ? String(cr.contact._id) : undefined;
       }
 
       let recordId: string | undefined;
@@ -131,8 +133,10 @@ export default function SmsSaveReviewSheet({
         recordId = res.expense?._id ? String(res.expense._id) : undefined;
       }
 
-      if (recordId) {
-        const mark = await markSavedSmsConverted(savedSmsId, saveAs, recordId);
+      const markId = recordId || contactRecordId;
+      const markKind = recordId ? saveAs : contactRecordId ? ('contact' as const) : null;
+      if (markId && markKind) {
+        const mark = await markSavedSmsConverted(savedSmsId, markKind, markId);
         if (!mark.success) toast(mark.error, 'error');
       }
       toast(`Saved as ${kindLabel}`, 'success');

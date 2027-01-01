@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document as MongooseDocument, Model } from 'mongoose';
 import { defineModel } from './registry';
 
-export type SmsConvertedKind = 'note' | 'task' | 'expense';
+export type SmsConvertedKind = 'note' | 'task' | 'expense' | 'contact';
 
 export interface ISavedSms extends MongooseDocument {
   userId: mongoose.Types.ObjectId;
@@ -18,7 +18,7 @@ export interface ISavedSms extends MongooseDocument {
 
 const ConvertedSchema = new Schema(
   {
-    kind: { type: String, enum: ['note', 'task', 'expense'], required: true },
+    kind: { type: String, enum: ['note', 'task', 'expense', 'contact'], required: true },
     recordId: { type: String, required: true },
   },
   { _id: false },

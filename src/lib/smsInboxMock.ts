@@ -27,6 +27,41 @@ export const SMS_MOCK_MESSAGES: SmsInboxRow[] = [
     date: Date.now() - 172_800_000,
     read: true,
   },
+  {
+    id: 'mock-4',
+    address: 'VM-JIO',
+    body: 'Your Jio plan of 299 expires in 2 days. Recharge now to stay connected.',
+    date: Date.now() - 200_000_000,
+    read: true,
+  },
+  {
+    id: 'mock-5',
+    address: 'AM-AMAZON',
+    body: 'Your order of earphones has been delivered. Rate your experience.',
+    date: Date.now() - 250_000_000,
+    read: true,
+  },
+  {
+    id: 'mock-6',
+    address: 'VK-KOTAKB',
+    body: 'INR 3,499 spent on KOTAK card xx2211 at SWIGGY. Not you? Call 18602662666.',
+    date: Date.now() - 300_000_000,
+    read: true,
+  },
+  {
+    id: 'mock-7',
+    address: '+918765432109',
+    body: 'Meeting moved to 6pm. Bring the quotes from last week.',
+    date: Date.now() - 360_000_000,
+    read: true,
+  },
+  {
+    id: 'mock-8',
+    address: 'BX-BHARTI',
+    body: 'Data pack 1.5GB/day activated. Validity 28 days. Helpline 198.',
+    date: Date.now() - 420_000_000,
+    read: true,
+  },
 ];
 
 export function smsMockEnabled(): boolean {

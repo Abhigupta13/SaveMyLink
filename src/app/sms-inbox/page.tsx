@@ -1,13 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import {
-  MessageSquareText, RefreshCw, Settings, Smartphone,
+  Check, MessageSquareText, RefreshCw, Settings, Smartphone, Trash2,
 } from 'lucide-react';
-import type { MutableRefObject } from 'react';
 import {
   getSmsPermission,
   listSmsInbox,
@@ -47,6 +46,7 @@ import SmsUndoBar from '@/components/SmsUndoBar';
 import { initialFor } from '@/lib/avatar';
 import { suggestAmountFromSms } from '@/lib/smsParse';
 import { useFeedback } from '@/components/ui/Feedback';
+import FeatureTabs from '@/components/ui/FeatureTabs';
 import type { SmsConvertedKind } from '@/lib/models/SavedSms';
 
 type ContactRow = { _id?: string; name: string; phone?: string; email?: string };
@@ -104,7 +104,6 @@ export default function SmsInboxPage() {
   const [detailSaved, setDetailSaved] = useState<SavedSmsRow | null>(null);
   const [convertKind, setConvertKind] = useState<SmsConvertedKind | null>(null);
   const [undo, setUndo] = useState<UndoState>(null);
-  const longPressRef = useRef<number | null>(null);
 
   useEffect(() => { smsInboxAvailable().then(setNative).catch(() => setNative(false)); }, []);
 
@@ -332,6 +331,10 @@ export default function SmsInboxPage() {
     });
   };
 
+  const allVisibleSelected = visibleInbox.length > 0 && visibleInbox.every(m => selected.has(m.id));
+  const selectAllVisible = () => setSelected(new Set(visibleInbox.map(m => m.id)));
+  const clearSelected = () => setSelected(new Set());
+
   const onAllowSms = async () => {
     setAskBusy(true);
     try {
@@ -374,7 +377,7 @@ export default function SmsInboxPage() {
   const inboxCount = visibleInbox.length;
 
   return (
-    <div className="page narrow sms-page">
+    <div className={`page narrow sms-page${selectionMode && tab === 'inbox' ? ' selecting' : ''}`}>
       <div className="sms-page-head">
         <h1 className="page-title" style={{ margin: 0 }}>Save from SMS</h1>
         <button
@@ -388,21 +391,22 @@ export default function SmsInboxPage() {
         </button>
       </div>
 
-      <div className="sms-tabs" role="tablist">
-        <button type="button" role="tab" className={`sms-tab${tab === 'inbox' ? ' on' : ''}`} aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')}>
-          Inbox{native ? ` (${inboxCount})` : ''}
-        </button>
-        <button type="button" role="tab" className={`sms-tab${tab === 'saved' ? ' on' : ''}`} aria-selected={tab === 'saved'} onClick={() => setTab('saved')}>
-          Saved ({savedCount})
-        </button>
-      </div>
+      <FeatureTabs
+        ariaLabel="SMS"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'inbox' as const, label: native ? `Inbox (${inboxCount})` : 'Inbox' },
+          { id: 'saved' as const, label: `Saved (${savedCount})` },
+        ]}
+      />
 
       <div className="sms-toolbar">
         <input className="input" placeholder="Search sender or text" value={q} onChange={e => setQ(e.target.value)} />
         {tab === 'inbox' && native && perm === 'granted' && (
           <button
             type="button"
-            className="btn secondary"
+            className="btn-secondary sms-select-toggle"
             onClick={() => { setSelectionMode(s => !s); setSelected(new Set()); }}
           >
             {selectionMode ? 'Done' : 'Select'}
@@ -515,6 +519,10 @@ export default function SmsInboxPage() {
                           selectionMode={selectionMode}
                           disabled={!!convertKind || !!readInbox}
                           onTap={() => { if (selectionMode) toggleSelect(m.id); else setReadInbox(m); }}
+                          onLongPress={() => {
+                            setSelectionMode(true);
+                            setSelected(prev => new Set(prev).add(m.id));
+                          }}
                           onSave={() => { void runSave([m]); }}
                           onDismiss={() => { void runDismiss([m]); }}
                         >
@@ -524,9 +532,6 @@ export default function SmsInboxPage() {
                             amt={amt}
                             selectionMode={selectionMode}
                             picked={picked}
-                            onToggle={() => toggleSelect(m.id)}
-                            longPressRef={longPressRef}
-                            onLongPress={() => { setSelectionMode(true); toggleSelect(m.id); }}
                           />
                         </SmsInboxSwipeRow>
                       </li>
@@ -539,30 +544,53 @@ export default function SmsInboxPage() {
         </>
       )}
 
-      {selectionMode && selected.size > 0 && tab === 'inbox' && (
-        <div className="sms-select-bar">
-          <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{selected.size} selected</span>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              const rows = messages.filter(m => selected.has(m.id));
-              void runSave(rows);
-            }}
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            className="btn secondary danger-outline"
-            onClick={() => {
-              const rows = messages.filter(m => selected.has(m.id));
-              void runDismiss(rows);
-            }}
-          >
-            Remove
-          </button>
-          <button type="button" className="btn ghost" onClick={() => setSelected(new Set())}>Clear</button>
+      {selectionMode && tab === 'inbox' && (
+        <div className="sms-select-bar" role="toolbar" aria-label="Selected messages">
+          <div className="sms-select-bar-meta">
+            <span className="sms-select-count">
+              {selected.size === 0 ? 'Select messages' : `${selected.size} selected`}
+            </span>
+            {allVisibleSelected ? (
+              <button type="button" className="sms-select-meta-btn" onClick={clearSelected}>
+                Clear
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="sms-select-meta-btn"
+                onClick={selectAllVisible}
+                disabled={visibleInbox.length === 0}
+              >
+                Select all
+              </button>
+            )}
+          </div>
+          <div className="sms-select-bar-actions">
+            <button
+              type="button"
+              className="sms-select-action save"
+              disabled={selected.size === 0}
+              onClick={() => {
+                const rows = messages.filter(m => selected.has(m.id));
+                void runSave(rows);
+              }}
+            >
+              <Check size={18} strokeWidth={2.5} />
+              Save
+            </button>
+            <button
+              type="button"
+              className="sms-select-action remove"
+              disabled={selected.size === 0}
+              onClick={() => {
+                const rows = messages.filter(m => selected.has(m.id));
+                void runDismiss(rows);
+              }}
+            >
+              <Trash2 size={18} strokeWidth={2.5} />
+              Remove
+            </button>
+          </div>
         </div>
       )}
 
@@ -622,36 +650,18 @@ export default function SmsInboxPage() {
 }
 
 function SmsInboxRowCard({
-  m, label, amt, selectionMode, picked, onToggle, longPressRef, onLongPress,
+  m, label, amt, selectionMode, picked,
 }: {
   m: SmsInboxRow;
   label: string;
   amt: number | null;
   selectionMode: boolean;
   picked: boolean;
-  onToggle: () => void;
-  longPressRef: MutableRefObject<number | null>;
-  onLongPress: () => void;
 }) {
   return (
     <div
       className={`sms-row-card sms-inbox-card${selectionMode && picked ? ' select-on' : ''}`}
-      onPointerDown={() => {
-        if (selectionMode) return;
-        longPressRef.current = window.setTimeout(onLongPress, 520);
-      }}
-      onPointerUp={() => {
-        if (longPressRef.current != null) {
-          window.clearTimeout(longPressRef.current);
-          longPressRef.current = null;
-        }
-      }}
-      onPointerCancel={() => {
-        if (longPressRef.current != null) {
-          window.clearTimeout(longPressRef.current);
-          longPressRef.current = null;
-        }
-      }}
+      aria-selected={selectionMode ? picked : undefined}
     >
       <span className="sms-row-avatar">{initialFor(label, m.address)}</span>
       <span className="sms-row-main">
@@ -665,7 +675,9 @@ function SmsInboxRowCard({
         </span>
       </span>
       {selectionMode && (
-        <input type="checkbox" className="sms-row-check" checked={picked} onChange={onToggle} onClick={e => e.stopPropagation()} />
+        <span className={`sms-row-check${picked ? ' on' : ''}`} aria-hidden="true">
+          {picked ? <Check size={12} strokeWidth={3} /> : null}
+        </span>
       )}
     </div>
   );
