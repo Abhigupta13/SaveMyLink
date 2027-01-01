@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
   ArrowLeft, MoreVertical, AlertTriangle, ChevronRight, Trash2, X, Check, Download, Pencil,
   UserPlus, Users, StickyNote, FileText, BadgeCheck, Mic, CheckSquare, History, BookOpen,
-  MessageSquare, Send, Paperclip,
+  MessageSquare, Send, Paperclip, Copy,
 } from 'lucide-react';
 import { getMessages, sendMessage, editMessage, deleteMessage, markChatRead } from '@/actions/message';
 import { goConnectDrive } from '@/lib/driveConnect';
@@ -15,7 +15,7 @@ import { useDriveGate } from '@/components/useDriveGate';
 import { getTasks, createTask, toggleTask, deleteTask, updateTask, signOffTask, getReminderDefault } from '@/actions/task';
 import { getProjectWorkspace, addMember, removeMember, setProjectRole, deleteProject, updateProjectNotes, renameProject, getProjectEvents } from '@/actions/project';
 import { getNotes, createNote, deleteNote } from '@/actions/note';
-import { addDocument } from '@/actions/document';
+import { addDocument, deleteDocument, renameDocument } from '@/actions/document';
 import PersonPicker from '@/components/PersonPicker';
 import MomSection from '@/components/MomSection';
 import { useFeedback } from '@/components/ui/Feedback';
@@ -56,6 +56,25 @@ function fmtWhen(iso: string) {
   if (diffDays === 0) return formatTime(d);
   if (diffDays === -1) return `Yesterday · ${formatTime(d)}`;
   return `${formatDay(d)} · ${formatTime(d)}`;
+}
+
+const dayKey = (iso: string) => startOfDay(new Date(iso)).getTime();
+
+/** Centered date chip between days — Today / Yesterday / 26 Aug. */
+function fmtDaySep(iso: string) {
+  const d = new Date(iso);
+  const diffDays = Math.round((startOfDay(d).getTime() - startOfDay(new Date()).getTime()) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === -1) return 'Yesterday';
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() ? formatDay(d) : formatDate(d);
+}
+
+/** Stable hue per author for the name line inside an incoming bubble. */
+function authorHue(email: string) {
+  let h = 0;
+  for (let i = 0; i < email.length; i++) h = (h * 31 + email.charCodeAt(i)) >>> 0;
+  return h % 360;
 }
 
 /** The trail is the one list on this page with a stable, known shape — it is written by one helper. */
@@ -201,7 +220,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   // the page every five seconds — a busy group otherwise ships fifty rows to say nothing changed.
   const lastSeen = useRef<string | null>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
-  const chatInput = useRef<HTMLInputElement>(null);
+  const chatInput = useRef<HTMLTextAreaElement>(null);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const [chatFile, setChatFile] = useState<File | null>(null);
 
@@ -371,6 +390,11 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
     const res = await getMessages(projectId, since ? { after: since } : undefined);
     if (!res.success) return;
     const incoming = (res.messages || []) as ChatMessage[];
+    if (!since) {
+      setMessages(incoming);
+      if (incoming.length) lastSeen.current = incoming[incoming.length - 1].createdAt;
+      return;
+    }
     if (!incoming.length) return;
     lastSeen.current = incoming[incoming.length - 1].createdAt;
     /* Something arrived into an open panel, so it has been read by definition — this poll only
@@ -409,12 +433,47 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   // A new message lands at the bottom, which is where the eye already is.
   useEffect(() => { if (section === 'chat') chatEnd.current?.scrollIntoView({ block: 'end' }); }, [messages, section]);
 
+  useEffect(() => {
+    const on = section === 'chat';
+    document.body.classList.toggle('wk-chat-active', on);
+    return () => document.body.classList.remove('wk-chat-active');
+  }, [section]);
+
+  const resizeChatInput = useCallback(() => {
+    const el = chatInput.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, []);
+
+  useEffect(() => { if (section === 'chat') resizeChatInput(); }, [chatDraft, section, resizeChatInput]);
+
+  useEffect(() => {
+    if (section === 'chat') {
+      requestAnimationFrame(() => chatInput.current?.focus());
+    }
+  }, [section]);
+
   /**
    * Opening a section is a real history entry, so the Android back gesture — the only "back" that
    * exists in the webview — closes the section instead of leaving the group. The URL is left alone
    * on purpose: the state rides on the entry, and a phone that lands here from a notification
    * should still open on the recorder. Next.js supports the native history API directly.
    */
+  const searchParams = useSearchParams();
+  const sectionBooted = useRef(false);
+  useEffect(() => {
+    if (sectionBooted.current || loading) return;
+    const raw = searchParams.get('section');
+    const known: Section[] = ['meetings', 'tasks', 'notes', 'chat', 'people', 'activity', 'files', 'about'];
+    if (raw && known.includes(raw as Section)) {
+      sectionBooted.current = true;
+      if (raw === 'meetings' && meetingsOff) return;
+      window.history.replaceState({ wk: raw }, '');
+      setSection(raw as Section);
+    }
+  }, [searchParams, loading, meetingsOff]);
+
   useEffect(() => {
     if (meetingsOff && section === 'meetings') setSection(null);
   }, [meetingsOff, section]);
@@ -422,7 +481,9 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   const openSection = (s: Section) => {
     if (s === 'meetings' && meetingsOff) return;
     summaryScroll.current = window.scrollY;
-    window.history.pushState({ wk: s }, '');
+    const u = new URL(window.location.href);
+    u.searchParams.set('section', s);
+    window.history.pushState({ wk: s }, '', `${u.pathname}${u.search}`);
     setSection(s);
     setMenuOpen(false);
     window.scrollTo(0, 0);
@@ -498,6 +559,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   };
 
   const handleDelete = async (id: string) => {
+    if (!(await confirm({ title: 'Delete this task?', danger: true, confirmLabel: 'Delete' }))) return;
     setTasks(prev => prev.filter(x => x._id !== id));
     const res = await deleteTask(id);
     if (!res.success) { toast(res.error || 'Could not delete', 'error'); fetchTasks(); }
@@ -718,12 +780,18 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
    * behaviour every other chat app has trained people to expect. Enter only sends when nothing is
    * open, so choosing a person never posts a half-written message by accident.
    */
-  const onChatKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!trigger || !pickerOptions.length) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setPickerIndex(i => (i + 1) % pickerOptions.length); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setPickerIndex(i => (i - 1 + pickerOptions.length) % pickerOptions.length); }
-    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); addRef(pickerOptions[pickerIndex]); }
-    else if (e.key === 'Escape') { e.preventDefault(); setTrigger(null); }
+  const onChatKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (trigger && pickerOptions.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setPickerIndex(i => (i + 1) % pickerOptions.length); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setPickerIndex(i => (i - 1 + pickerOptions.length) % pickerOptions.length); }
+      else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); addRef(pickerOptions[pickerIndex]); }
+      else if (e.key === 'Escape') { e.preventDefault(); setTrigger(null); }
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!sending && (chatDraft.trim() || chatFile)) void handleSend(e as unknown as React.FormEvent);
+    }
   };
 
   /**
@@ -798,7 +866,8 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
     }
     setChatDraft(''); setChatRefs([]); setTrigger(null); setPickerIndex(0);
     setChatFile(null);
-    if (chatFileRef.current) chatFileRef.current.value = '';   // so the same file can be picked twice
+    if (chatFileRef.current) chatFileRef.current.value = '';
+    requestAnimationFrame(() => resizeChatInput());
     const sent = res.message as ChatMessage | undefined;
     if (sent) {
       lastSeen.current = sent.createdAt;
@@ -847,6 +916,17 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
     );
   };
 
+  const copyMessage = async (m: ChatMessage) => {
+    if (!m.body) return;
+    try {
+      await navigator.clipboard.writeText(m.body);
+      toast('Copied', 'success');
+    } catch {
+      toast('Could not copy', 'error');
+    }
+    setSelMsg(null);
+  };
+
   const handleDeleteMessage = async (m: ChatMessage) => {
     if (!await confirm({ title: 'Remove this message?', message: 'It stays in the thread marked as removed, so the conversation around it still reads.', danger: true, confirmLabel: 'Remove' })) return;
     const res = await deleteMessage(m._id);
@@ -889,16 +969,21 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
   // The recorder is the top of this page, and it is also the top of Meetings. Everywhere else it
   // is hidden rather than unmounted, so drilling in mid-recording does not stop the recording.
   const showRecorder = !meetingsOff && (section === null || section === 'meetings');
+  const chatOpen = section === 'chat';
 
   return (
     <>
-      <div className="container wk print-hide" style={{ padding: '16px 16px 120px' }}>
+      <div
+        className={`container wk print-hide${chatOpen ? ' wk-chat-open' : ''}`}
+        style={{ padding: chatOpen ? undefined : '16px 16px 120px' }}
+      >
         {refreshing && !loading && (
           <p style={{ fontSize: '0.72rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: 8 }} aria-live="polite">
             Syncing group…
           </p>
         )}
 
+        {!chatOpen && (
         <div className="wk-bar">
           <Link href="/projects" className="wk-back"><ArrowLeft size={16} /> Groups</Link>
           <div className="wk-menu-wrap" ref={menuRef}>
@@ -926,9 +1011,10 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
             )}
           </div>
         </div>
+        )}
 
         {/* Head: the group's name, and the one line of numbers worth reading before you record. */}
-        {here ? (
+        {here && !chatOpen ? (
           <div className="wk-panel-head">
             <button className="wk-icon" onClick={() => window.history.back()} aria-label={`Back to ${project.name}`}><ArrowLeft size={18} /></button>
             <h1 ref={headRef} tabIndex={-1}>{here.label}</h1>
@@ -1084,7 +1170,7 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
                 <div key={n._id} className="task-row" style={{ alignItems: 'flex-start' }}>
                   <StickyNote size={15} style={{ flexShrink: 0, marginTop: '3px', color: 'var(--text-tertiary)' }} />
                   {/* The project travels with the link, so the editor opens on this group */}
-                  <Link href={`/notes?project=${projectId}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
+                  <Link href={`/notes?project=${projectId}&id=${n._id}`} style={{ flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
                     <div className="task-title">{n.title || 'Untitled note'}</div>
                     {n.body && <div className="task-desc">{n.body.replace(/\s+/g, ' ').slice(0, 140)}</div>}
                     <div className="task-meta">
@@ -1133,79 +1219,107 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
         {/* ---------- Chat ---------- */}
         {section === 'chat' && (
           <section className="ch-panel">
+            <header className="ch-head">
+              <button type="button" className="ch-head-back" onClick={() => { if (window.history.state?.wk) window.history.back(); else setSection(null); }} aria-label={`Back to ${project.name}`}>
+                <ArrowLeft size={20} />
+              </button>
+              <div className="ch-head-titles">
+                <h1 className="ch-head-name">{project.name}</h1>
+                <p className="ch-head-sub">
+                  {memberOptions.length} {memberOptions.length === 1 ? 'person' : 'people'}
+                </p>
+              </div>
+            </header>
+
             <div className="ch-thread">
               {messages.length === 0 ? (
-                <p className="wk-quiet">
+                <p className="ch-empty">
                   Nothing said yet. Type <b>@</b> for a person, or <b>/task</b>, <b>/mom</b>, <b>/note</b> to
-                  point at something in this group — a message that names the work stays findable.
+                  point at something in this group.
                 </p>
               ) : messages.map((m, i) => {
                 const email = (m.authorId?.email || '').toLowerCase();
                 const mine = !!email && email === myEmail;
                 const gone = !!m.deletedAt;
                 const prev = messages[i - 1];
-                /* Consecutive messages from one person within five minutes are one turn in the
-                   conversation, so only the first carries a name, a time and an avatar. Every chat
-                   app does this, and without it a burst of three lines reads as three strangers. */
                 const run = !!prev
                   && (prev.authorId?.email || '').toLowerCase() === email
                   && new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < 5 * 60_000;
                 const who = mine ? 'You' : (m.authorId?.name || m.authorId?.email || 'Someone');
+                const showDate = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
+                const canAct = !gone && editingMsg?.id !== m._id;
                 return (
-                  <div key={m._id} className={`ch-row${mine ? ' me' : ''}${run ? ' run' : ''}${selMsg === m._id ? ' sel' : ''}`}>
-                    {!mine && <div className="ch-avatar" aria-hidden="true">{run ? '' : who.trim().charAt(0).toUpperCase()}</div>}
-                    <div className="ch-col">
-                      {!run && (
-                        <div className="ch-meta">
-                          <span className="ch-name">{who}</span>
-                          <time dateTime={m.createdAt}>{fmtWhen(m.createdAt)}</time>
-                        </div>
-                      )}
-
-                      {gone ? (
-                        <div className="ch-bubble ch-removed">Message removed</div>
-                      ) : editingMsg?.id === m._id ? (
-                        <div className="ch-edit">
-                          <textarea className="field" rows={3} value={editingMsg.body} autoFocus
-                            onChange={e => setEditingMsg({ id: m._id, body: e.target.value })} />
-                          <div className="ch-edit-acts">
-                            <button type="button" className="btn-primary" onClick={handleSaveEdit}
-                              disabled={!editingMsg.body.trim()}>Save</button>
-                            <button type="button" className="subtle-link" onClick={() => setEditingMsg(null)}>Cancel</button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="ch-bubble" onClick={() => setSelMsg(s => s === m._id ? null : m._id)}>
-                            {renderBody(m)}
-                            {m.editedAt && <span className="ch-edited">edited</span>}
-                          </div>
-                          {!!m.attachments?.length && (
-                            <div className="ch-refs">
-                              {m.attachments.map(a => (
-                                /* Opened through /api/files, never a Drive link: half a group may
-                                   have signed up with a password and has no Google account to open
-                                   a Drive URL with. */
-                                <a key={a.key} href={a.url} target="_blank" rel="noopener noreferrer" className="ch-ref">
-                                  <Paperclip size={13} />
-                                  <span className="ch-ref-label">{a.name}</span>
-                                  <ChevronRight size={13} />
-                                </a>
-                              ))}
+                  <div key={m._id} className="ch-block">
+                    {showDate && (
+                      <div className="ch-date" aria-hidden="true">
+                        <span>{fmtDaySep(m.createdAt)}</span>
+                      </div>
+                    )}
+                    <div className={`ch-row${mine ? ' me' : ''}${run ? ' run' : ''}${selMsg === m._id ? ' sel' : ''}`}>
+                      <div className="ch-col">
+                        {gone ? (
+                          <div className="ch-bubble ch-removed">Message removed</div>
+                        ) : editingMsg?.id === m._id ? (
+                          <div className="ch-edit">
+                            <textarea className="field" rows={3} value={editingMsg.body} autoFocus
+                              onChange={e => setEditingMsg({ id: m._id, body: e.target.value })} />
+                            <div className="ch-edit-acts">
+                              <button type="button" className="btn-primary" onClick={handleSaveEdit}
+                                disabled={!editingMsg.body.trim()}>Save</button>
+                              <button type="button" className="subtle-link" onClick={() => setEditingMsg(null)}>Cancel</button>
                             </div>
-                          )}
-                          {m.refs?.some(r => r.kind !== 'user') && <div className="ch-refs">{m.refs.map(refCard)}</div>}
-                        </>
-                      )}
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="ch-bubble"
+                              onClick={() => setSelMsg(s => s === m._id ? null : m._id)}
+                            >
+                              {!mine && !run && (
+                                <span className="ch-sender" style={{ color: `hsl(${authorHue(email || who)} 58% 62%)` }}>{who}</span>
+                              )}
+                              <span className="ch-text">{renderBody(m)}</span>
+                              <span className="ch-foot">
+                                {m.editedAt && <span className="ch-edited">edited</span>}
+                                <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
+                              </span>
+                            </button>
+                            {!!m.attachments?.length && (
+                              <div className="ch-refs">
+                                {m.attachments.map(a => (
+                                  <a key={a.key} href={a.url} target="_blank" rel="noopener noreferrer" className="ch-ref">
+                                    <Paperclip size={13} />
+                                    <span className="ch-ref-label">{a.name}</span>
+                                    <ChevronRight size={13} />
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                            {m.refs?.some(r => r.kind !== 'user') && <div className="ch-refs">{m.refs.map(refCard)}</div>}
+                          </>
+                        )}
 
-                      {/* The author edits; the author or the group's creator removes. The server
-                          checks both again — this only stops offering what would fail. */}
-                      {!gone && editingMsg?.id !== m._id && (mine || isCreator) && (
-                        <div className="ch-acts">
-                          {mine && <button type="button" onClick={() => setEditingMsg({ id: m._id, body: m.body })}>Edit</button>}
-                          <button type="button" onClick={() => handleDeleteMessage(m)}>Remove</button>
-                        </div>
-                      )}
+                        {canAct && selMsg === m._id && (
+                          <div className="ch-acts" role="toolbar" aria-label="Message actions">
+                            {m.body && (
+                              <button type="button" onClick={() => void copyMessage(m)}>
+                                <Copy size={13} /> Copy
+                              </button>
+                            )}
+                            {mine && (
+                              <button type="button" onClick={() => { setEditingMsg({ id: m._id, body: m.body }); setSelMsg(null); }}>
+                                <Pencil size={13} /> Edit
+                              </button>
+                            )}
+                            {(mine || isCreator) && (
+                              <button type="button" className="danger" onClick={() => { void handleDeleteMessage(m); setSelMsg(null); }}>
+                                <Trash2 size={13} /> Remove
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1259,17 +1373,16 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
                     onClick={async () => { if (await ensureDrive()) chatFileRef.current?.click(); }}>
                     <Paperclip size={17} />
                   </button>
-                  <input ref={chatInput} type="text" value={chatDraft} autoComplete="off"
+                  <textarea ref={chatInput} rows={1} value={chatDraft} autoComplete="off"
                     onChange={e => onChatInput(e.target.value)} onKeyDown={onChatKeyDown}
                     placeholder="Message the group" aria-label={`Message ${project.name}`} />
                   <button type="submit" className="ch-send" disabled={sending || (!chatDraft.trim() && !chatFile)} aria-label="Send">
                     <Send size={16} />
                   </button>
                 </div>
-                <p className="ch-hint"><b>@</b> a person · <b>/task</b> <b>/mom</b> <b>/note</b> to point at work in this group</p>
               </form>
             ) : (
-              <p className="wk-quiet">You can read this conversation but not post in it.</p>
+              <p className="ch-readonly">You can read this conversation but not post in it.</p>
             )}
 
           </section>
@@ -1368,13 +1481,23 @@ export default function ProjectWorkspaceClient({ projectId: projectIdProp }: { p
         {section === 'files' && (
           <section>
             {files.length === 0 ? <p className="wk-quiet">No files in this group yet.</p> : files.map(d => (
-              <a key={d._id} href={d.url} target="_blank" rel="noreferrer" className="task-row" style={{ textDecoration: 'none' }}>
-                <FileText size={15} style={{ flexShrink: 0, color: 'var(--text-tertiary)' }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="task-title">{d.name}</div>
-                  <div className="task-meta"><span className="chip">{fmtDate(d.createdAt)}</span></div>
-                </div>
-              </a>
+              <div key={d._id} className="task-row" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <a href={d.url} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', color: 'inherit' }}>
+                  <FileText size={15} style={{ flexShrink: 0, color: 'var(--text-tertiary)' }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="task-title">{d.name}</div>
+                    <div className="task-meta"><span className="chip">{fmtDate(d.createdAt)}</span></div>
+                  </div>
+                </a>
+                {canEdit && (
+                  <button type="button" className="task-del" title="Delete" onClick={async () => {
+                    if (!(await confirm({ title: 'Delete this file?', danger: true, confirmLabel: 'Delete' }))) return;
+                    const res = await deleteDocument(d._id);
+                    if (!res.success) toast(res.error || 'Could not delete', 'error');
+                    else { toast('Deleted', 'success'); load(true); }
+                  }}>×</button>
+                )}
+              </div>
             ))}
             {canEdit && (
               <div style={{ marginTop: '16px' }}>
