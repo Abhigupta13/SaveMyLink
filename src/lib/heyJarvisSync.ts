@@ -2,6 +2,13 @@ import { Capacitor } from '@capacitor/core';
 import type { HeyJarvisMode } from '@/lib/heyJarvis';
 import { HeyJarvisNative } from '@/lib/native/heyJarvisPlugin';
 
+function nativeFail(e: unknown): Error {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/not implemented|unimplemented/i.test(msg)) return new Error('update');
+  if (msg === 'mic' || /permission/i.test(msg)) return new Error('mic');
+  return new Error('native');
+}
+
 /** Android wake engine. Web "This app" uses Web Speech in the widget instead. */
 export async function syncHeyJarvisNative(mode: HeyJarvisMode) {
   if (!Capacitor.isNativePlatform()) return;
@@ -12,15 +19,19 @@ export async function syncHeyJarvisNative(mode: HeyJarvisMode) {
       if (perm.microphone !== 'granted') throw new Error('mic');
       await HeyJarvisNative.start({ mode });
     }
-  } catch {
-    throw new Error('native');
+  } catch (e) {
+    throw nativeFail(e);
   }
 }
 
 export async function ensureMicForHeyJarvis(): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return true;
-  const perm = await HeyJarvisNative.requestMicAccess();
-  return perm.microphone === 'granted';
+  try {
+    const perm = await HeyJarvisNative.requestMicAccess();
+    return perm.microphone === 'granted';
+  } catch (e) {
+    throw nativeFail(e);
+  }
 }
 
 export async function stopHeyJarvisNative() {

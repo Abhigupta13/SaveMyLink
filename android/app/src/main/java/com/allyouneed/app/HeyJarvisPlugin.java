@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -27,6 +29,7 @@ import java.util.Map;
 public class HeyJarvisPlugin extends Plugin {
 
     private static HeyJarvisPlugin instance;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String activeMode = "off";
     private SpeechRecognizer openRecognizer;
     private boolean openListening;
@@ -73,26 +76,46 @@ public class HeyJarvisPlugin extends Plugin {
             call.reject("Microphone permission not granted");
             return;
         }
-        stopInternal();
-        activeMode = mode;
-        if ("running".equals(mode)) {
-            Intent service = new Intent(getContext(), HeyJarvisService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                getContext().startForegroundService(service);
-            } else {
-                getContext().startService(service);
-            }
-            call.resolve();
-            return;
-        }
-        startOpenRecognizer();
-        call.resolve();
+        onMain(
+            () -> {
+                try {
+                    stopInternal();
+                    activeMode = mode;
+                    if ("running".equals(mode)) {
+                        Intent service = new Intent(getContext(), HeyJarvisService.class);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            getContext().startForegroundService(service);
+                        } else {
+                            getContext().startService(service);
+                        }
+                        call.resolve();
+                        return;
+                    }
+                    startOpenRecognizer();
+                    call.resolve();
+                } catch (RuntimeException e) {
+                    activeMode = "off";
+                    String msg = e.getMessage();
+                    call.reject(msg != null && !msg.isEmpty() ? msg : "Could not start listening");
+                }
+            });
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
-        stopInternal();
-        call.resolve();
+        onMain(
+            () -> {
+                stopInternal();
+                call.resolve();
+            });
+    }
+
+    private void onMain(Runnable work) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            work.run();
+            return;
+        }
+        mainHandler.post(work);
     }
 
     private void stopInternal() {
@@ -150,14 +173,14 @@ public class HeyJarvisPlugin extends Plugin {
                 @Override
                 public void onError(int error) {
                     openListening = false;
-                    if ("open".equals(activeMode)) getActivity().runOnUiThread(() -> startOpenRecognizer());
+                    if ("open".equals(activeMode)) onMain(() -> startOpenRecognizer());
                 }
 
                 @Override
                 public void onResults(Bundle results) {
                     openListening = false;
                     checkBundle(results);
-                    if ("open".equals(activeMode)) getActivity().runOnUiThread(() -> startOpenRecognizer());
+                    if ("open".equals(activeMode)) onMain(() -> startOpenRecognizer());
                 }
 
                 @Override

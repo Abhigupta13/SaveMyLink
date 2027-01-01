@@ -23,6 +23,13 @@ import type { HeyJarvisMode } from '@/lib/heyJarvis';
 import { ensureMicForHeyJarvis, stopHeyJarvisNative, syncHeyJarvisNative } from '@/lib/heyJarvisSync';
 import { Capacitor } from '@capacitor/core';
 
+function heyJarvisFailMessage(e: unknown): string {
+  const code = e instanceof Error ? e.message : '';
+  if (code === 'mic') return 'Allow the microphone to use Hey Jarvis';
+  if (code === 'update') return 'Update the Android app to use Hey Jarvis';
+  return 'Could not turn that on';
+}
+
 const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
   expenses: Wallet,
   mom: Mic,
@@ -249,8 +256,8 @@ export default function ProfilePage() {
                         }
                         await syncHeyJarvisNative(target);
                       }
-                    } catch {
-                      toast('Could not turn that on', 'error');
+                    } catch (e) {
+                      toast(heyJarvisFailMessage(e), 'error');
                       return;
                     }
                     const ok = await saveHeyJarvis(target);
@@ -280,8 +287,8 @@ export default function ProfilePage() {
                         }
                         await syncHeyJarvisNative('open');
                       }
-                    } catch {
-                      toast('Could not switch', 'error');
+                    } catch (e) {
+                      toast(heyJarvisFailMessage(e), 'error');
                       return;
                     }
                     const ok = await saveHeyJarvis('open');
@@ -308,8 +315,8 @@ export default function ProfilePage() {
                         return;
                       }
                       await syncHeyJarvisNative('running');
-                    } catch {
-                      toast('Could not turn that on', 'error');
+                    } catch (e) {
+                      toast(heyJarvisFailMessage(e), 'error');
                       return;
                     }
                     const ok = await saveHeyJarvis('running');
