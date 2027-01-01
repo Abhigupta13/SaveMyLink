@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retrieve, type Candidate } from '../../src/lib/retrieval';
+import { retrieve, typeHints, type Candidate } from '../../src/lib/retrieval';
 import { dateWindowFromQuestion, parseJarvisQuery, windowForYmd } from '../../src/lib/jarvisQuery';
 
 const DAY = 86_400_000;
@@ -69,5 +69,35 @@ describe('retrieve date-aware expense ranking', () => {
 
     expect(picked.map(p => p.id)).toContain('e-today');
     expect(picked.map(p => p.id)).not.toContain('e-old');
+  });
+});
+
+describe('retrieve saved SMS', () => {
+  it('treats saved-sms questions as the sms type', () => {
+    expect([...typeHints('what did that bank sms say?')]).toContain('sms');
+    expect([...typeHints('show my saved messages from sms')]).toContain('sms');
+  });
+
+  it('ranks a matching saved SMS above an unrelated note', () => {
+    const vault: Candidate[] = [
+      item({
+        id: 'n1',
+        type: 'note',
+        title: 'Shopping list',
+        body: 'milk eggs bread',
+        line: 'NOTE id=n1 | Shopping list | milk eggs bread',
+      }),
+      item({
+        id: 's1',
+        type: 'sms',
+        title: 'HDFC Bank',
+        body: 'INR 3,499 spent on card xx2211 at SWIGGY',
+        at: NOW,
+        line: 'SMS id=s1 | from=HDFC Bank | INR 3,499 spent on card xx2211 at SWIGGY',
+        shortLine: 'SMS id=s1 | from=HDFC Bank',
+      }),
+    ];
+    const picked = retrieve(vault, 'what did the HDFC bank sms say?', { now: NOW, limit: 1 });
+    expect(picked.map(p => p.id)).toEqual(['s1']);
   });
 });

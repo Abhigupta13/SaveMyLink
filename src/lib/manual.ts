@@ -43,6 +43,7 @@ export const EXTRA_PAGES: { href: string; title: string; what: string }[] = [
   { href: '/your-data', title: 'How it works, and who sees it', what: 'the guided tour, then every group and exactly what has been shared into it' },
   { href: '/download', title: 'Download the app', what: 'the Android APK, the QR code and the install warnings' },
   { href: '/terms', title: 'Terms and conditions', what: 'what is stored and who can read it' },
+  { href: '/sms-inbox', title: 'Save from SMS', what: 'messages saved from the phone inbox into the account' },
 ];
 
 /**
@@ -58,5 +59,5 @@ export const HOW_IT_WORKS = `HOW THE APP WORKS (the user is asking about the app
 - MOM: record a meeting, the app transcribes it, writes the summary, pulls out the action items and offers them as tasks to confirm. Hindi and Hinglish work.
 - My Journey (/journey): export Google Timeline on this phone, pick the file here, replay trips on a map, and save a vertical video. The Timeline file and video never upload to us; map tiles are loaded from third-party providers.
 - Private Safe: a PIN hides private links. It is a lock on the screen, not encryption — say so if asked.
-- Jarvis (you): you answer from what the user has saved, you can create and change tasks, notes, contacts and projects, you can save a link, and you can open a page. You cannot delete anything.
+- Jarvis (you): you answer from saved links, notes, tasks, projects, meetings, contacts, expenses, and messages saved from SMS. You cannot see Digi Locker files or card numbers. You can create and change tasks, notes, contacts, expenses and projects, you can save a link, and you can open a page.
 - Android: install from /download. The share sheet saves a link into the vault from any app.`;

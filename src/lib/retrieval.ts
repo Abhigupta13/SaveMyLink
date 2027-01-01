@@ -15,7 +15,7 @@
  * myProjectFilter never fetched it, nothing here can surface it.
  */
 
-export type CandidateType = 'link' | 'note' | 'task' | 'project' | 'mom' | 'contact' | 'document' | 'expense';
+export type CandidateType = 'link' | 'note' | 'task' | 'project' | 'mom' | 'contact' | 'document' | 'expense' | 'sms';
 
 export interface Candidate {
   id: string;
@@ -67,6 +67,7 @@ const TYPE_HINTS: [RegExp, CandidateType[]][] = [
   [/\b(doc|docs|document|documents|documnt|file|files|pdf|invoice|contract|receipt|locker)\b/, ['document']],
   [/\b(project|projects|projct|group|groups|team|client)\b/, ['project']],
   [/\b(expense|expenses|expnse|expenss|spending|spent|cost|price|bought|buy|purchase|payment|bill|money|invested|investment|wasted|rupees|inr|kharcha)\b/, ['expense']],
+  [/\b(sms|text message|text messages|saved (sms|texts?|messages?)|from (sms|inbox)|bank (sms|alert|message)|otp)\b/, ['sms']],
 ];
 const TYPE_BOOST = 1.2;
 
@@ -135,7 +136,7 @@ export function scoreCandidate(
 
   if (dateWindow) {
     const inWin = inDateWindow(c.at, dateWindow);
-    const dateTypes: CandidateType[] = ['expense', 'task', 'mom'];
+    const dateTypes: CandidateType[] = ['expense', 'task', 'mom', 'sms'];
     if (dateTypes.includes(c.type)) {
       if (inWin) score += DATE_MATCH_BOOST;
       else if (narrowDateType && hints.has(c.type) && hints.size === 1) score += DATE_MISMATCH_PENALTY;

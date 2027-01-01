@@ -98,7 +98,7 @@ export function parseJarvisQuery(question: string, now: number, timeZone: string
 
   if (types.size === 1 && dateWindow) {
     limit = types.has('expense') ? 18 : types.has('task') ? 22 : 20;
-    maxChars = types.has('document') ? 16_000 : 6_500;
+    maxChars = types.has('sms') ? 8_000 : 6_500;
   } else if (types.size === 1 && listy) {
     limit = 22;
     maxChars = 10_000;

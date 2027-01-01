@@ -8,15 +8,13 @@ import { Project } from "@/lib/models/Project";
 import { Mom } from "@/lib/models/Mom";
 import { Contact } from "@/lib/models/Contact";
 import { Note } from "@/lib/models/Note";
-import { Document as Doc } from "@/lib/models/Document";
 import { JarvisSession } from "@/lib/models/JarvisSession";
+import { SavedSms } from "@/lib/models/SavedSms";
 import { chatJSON, getEnvKey } from "@/lib/llm";
+import { jarvisPaidMode } from "@/lib/jarvisPaidMode";
 import { formatInZone, formatStamp, safeZone, zonedToUtc } from "@/lib/time";
 import { myProjectFilter } from "@/lib/projectAccess";
 import { retrieve, promptLineFor, type Candidate } from "@/lib/retrieval";
-import { pickDocsToHydrate } from "@/lib/docHydrate";
-import { fillDocumentText } from "@/actions/document";
-import { MAX_DOC_TEXT } from "@/lib/docText";
 import { parseJarvisQuery, type JarvisQueryIntent } from "@/lib/jarvisQuery";
 import { expandJarvisQuery } from "@/lib/jarvisUnderstand";
 import { isProjectOwner, isProjectCreator, canWrite, type OwnableProject } from "@/lib/scope";
@@ -24,24 +22,25 @@ import { hasSafe } from "@/lib/safeCookie";
 import { assistantFilter, privacyOnWrite } from "@/lib/privacy";
 import { isAdmin } from "@/lib/isAdmin";
 import { dayKey, spendQuestion, capMessage, SHARED_OUT_MESSAGE, JARVIS_DAILY_LIMIT } from "@/lib/jarvisLimit";
+import { isJarvisWriteAction, jarvisDoneLine } from "@/lib/jarvisWriteConfirm";
 import {
-  isJarvisWriteAction, jarvisIsConfirm, jarvisIsDecline, jarvisConfirmPrompt, jarvisDoneLine,
-} from "@/lib/jarvisWriteConfirm";
+  JARVIS_ASK_AGAIN_NOTE, JARVIS_ASK_AGAIN_TASK, prepareJarvisActions,
+} from "@/lib/jarvisPolish";
 import { isHowTo, HOW_IT_WORKS, EXTRA_PAGES } from "@/lib/manual";
 import { NAV } from "@/lib/nav";
 import { FEATURE_META, featureForHref, normalizeHidden, type HideableFeature } from "@/lib/features";
+import { HEY_JARVIS_MODES, normalizeHeyJarvis, type HeyJarvisMode } from "@/lib/heyJarvis";
 import { memberCount } from "@/lib/visibility";
 import { dropAssignee } from "@/lib/dropAssignee";
 import { extractUrl, hostnameOf } from "@/lib/url";
 import { Category } from "@/lib/models/Category";
-import { createLink, deleteLink } from "@/actions/link";
+import { createLink, deleteLink, updateLink } from "@/actions/link";
 import { createTask, updateTask, toggleTask, deleteTask } from "@/actions/task";
 import { deleteNote } from "@/actions/note";
 import { prepareNoteBodyFromJarvis } from "@/lib/jarvisNoteBody";
 import Expense from "@/lib/models/Expense";
 import { createExpense, updateExpense as updateExpenseAction, deleteExpense } from "@/actions/expense";
 import { deleteContact } from "@/actions/contact";
-import { deleteDocument } from "@/actions/document";
 import { deleteProject } from "@/actions/project";
 import { deleteMom } from "@/actions/mom";
 import { canDelete } from "@/lib/projectAccess";
@@ -51,7 +50,7 @@ import { revalidatePath } from "next/cache";
 
 export interface JarvisItem {
   id: string;
-  type: 'link' | 'note' | 'task' | 'project' | 'mom' | 'contact' | 'document' | 'expense';
+  type: 'link' | 'note' | 'task' | 'project' | 'mom' | 'contact' | 'document' | 'expense' | 'sms';
   title: string;
   url?: string | null;
   detail?: string;
@@ -75,8 +74,6 @@ export interface JarvisSessionMeta { id: string; title: string; updatedAt: strin
  */
 export interface JarvisPending { action: unknown; group: string; people: number }
 
-export type AskJarvisOpts = { /** Writes waiting on the user's yes from the previous turn. */ heldActions?: unknown[] };
-
 async function jarvisRemaining(userId: string, email: string, tz: string) {
   const exempt = isAdmin(email);
   if (exempt) return -1;
@@ -92,7 +89,7 @@ function revalidateJarvisPaths() {
   revalidatePath('/expenses'); revalidatePath('/links'); revalidatePath('/d-locker'); revalidatePath('/mom');
 }
 
-/** Runs held write actions after the user confirmed. No LLM call. */
+/** Runs write actions from the shared-group confirm sheet. No LLM call. */
 async function applyJarvisHeldWrites(
   actions: unknown[], userId: string, email: string, tz: string, confirmOn: boolean,
   hidden: ReadonlySet<HideableFeature>,
@@ -122,7 +119,7 @@ const stampIn = (tz: string): Fmt => v => formatStamp(v, tz);
 
 // Every item the user may read, each as one line the model can cite by id — and as the fields
 // lib/retrieval scores against, so only the few dozen that answer the question are actually sent.
-async function gatherContext(userId: string, email: string, includePrivate: boolean, d: Fmt, intent?: JarvisQueryIntent, question = '') {
+async function gatherContext(userId: string, email: string, includePrivate: boolean, d: Fmt, intent?: JarvisQueryIntent) {
   const ids = new Set<string>();
   const groupOf = new Map<string, string>();   // id → group name, for the shared chip on cited items
 
@@ -151,7 +148,8 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
 
   const expenseOnly = intent?.narrow && intent.types.size === 1 && intent.types.has('expense');
   const taskOnly = intent?.narrow && intent.types.size === 1 && intent.types.has('task');
-  const slim = expenseOnly || taskOnly;
+  const smsOnly = intent?.narrow && intent.types.size === 1 && intent.types.has('sms');
+  const slim = expenseOnly || taskOnly || smsOnly;
 
   const expenseQuery: Record<string, unknown> = { userId, ...personal };
   if (expenseOnly && intent?.dateWindow) {
@@ -161,7 +159,7 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
     };
   }
 
-  const [links, tasks, moms, contacts, notes, docs, expenses] = await Promise.all([
+  const [links, tasks, moms, contacts, notes, savedSms, expenses] = await Promise.all([
     Link.find(linkQuery).populate('category', 'name').sort({ createdAt: -1 }).limit(slim ? 12 : 600).lean(),
     /* The assignee branches are group work — someone else handed it to me — so they stay open.
        Open in BOTH safe states, which is what that meant, but not open to every group: they used
@@ -180,19 +178,10 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
     Contact.find({ userId, ...personal }).limit(slim ? 30 : 500).lean(),
     // Mine plus my projects' — a shared note or contract is context I am expected to know
     Note.find({ $or: [{ userId, ...personal }, { projectId: { $in: projectIds } }] }).sort({ updatedAt: -1 }).limit(slim ? 15 : 300).lean(),
-    // Cards are not loaded. A card number, CVV, or ID must not be sent to the model.
-    Doc.find({ $or: [{ user: userId, ...personal }, { projectId: { $in: projectIds } }] }).sort({ createdAt: -1 }).limit(slim ? 8 : 120).lean(),
+    // Cards and Digi Locker files stay off the prompt. Saved SMS is personal vault content.
+    SavedSms.find({ userId, ...personal }).sort({ receivedAt: -1 }).limit(smsOnly ? 80 : slim ? 20 : 200).lean(),
     Expense.find(expenseQuery).sort({ date: -1 }).limit(expenseOnly && intent?.dateWindow ? 60 : 200).lean(),
   ]);
-
-  const docRows = docs as any[];
-  for (const row of pickDocsToHydrate(docRows, question)) {
-    try {
-      row.text = await fillDocumentText(row);
-    } catch {
-      row.text = row.text ?? '';
-    }
-  }
 
   const items: Candidate[] = [];
   const track = (id: any, projectId?: unknown) => {
@@ -261,14 +250,15 @@ async function gatherContext(userId: string, email: string, includePrivate: bool
       line: `CONTACT id=${id} | ${c.name} | ${c.company || ''} | ${c.phone || ''} | ${c.email || ''} | ${c.note || ''}`,
     });
   }
-  for (const doc of docs as any[]) {
-    // Contents where we could read them; a scan or a video still gets a line so it can be cited
-    const body = (doc.text || '').slice(0, MAX_DOC_TEXT);
-    const id = track(doc._id, doc.projectId);
+  for (const s of savedSms as any[]) {
+    const id = track(s._id);
+    const from = s.senderName || s.address || 'SMS';
+    const body = (s.body || '').slice(0, 800).replace(/\s+/g, ' ');
     items.push({
-      id, type: 'document', title: doc.name || '', at: ms(doc.createdAt),
-      body: `${doc.folder || 'Personal'} ${body}`,
-      line: `DOC id=${id} | ${doc.name} | folder=${doc.folder || 'Personal'} | ${doc.type === 'link' ? doc.url : (doc.mimeType || 'file')} | added=${d(doc.createdAt)} | contents=${body || '(not readable — image, video or scan)'}`,
+      id, type: 'sms', title: from, at: ms(s.receivedAt) || ms(s.createdAt),
+      body: `${s.address || ''} ${body}`,
+      line: `SMS id=${id} | from=${from} | ${s.address || '-'} | received=${d(s.receivedAt)} | ${body}`,
+      shortLine: `SMS id=${id} | from=${from} | received=${d(s.receivedAt)}`,
     });
   }
   for (const exp of expenses as any[]) {
@@ -297,6 +287,7 @@ async function applyActions(actions: any[], env: {
   projects: any[]; question: string; confirmOn: boolean; unlocked: boolean;
   hidden: ReadonlySet<HideableFeature>;
 }) {
+    actions = prepareJarvisActions(actions).actions as typeof actions;
     const { userId, email, tz, d, projects, question, confirmOn, unlocked, hidden } = env;
     const projectIds = projects.map(p => p._id);
     /* The same safe rule the context was built under, carried onto the writes. With it shut a
@@ -627,6 +618,20 @@ async function applyActions(actions: any[], env: {
           if (!res.success) continue;
           created.push({ id: String(expense._id), type: 'expense', title, detail: 'Deleted' });
           revalidatePath('/expenses');
+        } else if (a?.type === 'update_link' && a.id) {
+          const link = await Link.findOne({ _id: a.id, userId, ...personal });
+          if (!link) continue;
+          const res = await updateLink(String(link._id), {
+            title: a.title != null ? String(a.title) : undefined,
+            url: a.url != null ? String(a.url) : undefined,
+            tagsInput: a.tags != null ? String(a.tags) : undefined,
+            categoryId: a.categoryId != null ? String(a.categoryId) : undefined,
+            isFavorite: typeof a.isFavorite === 'boolean' ? a.isFavorite : undefined,
+            isPrivate: typeof a.isPrivate === 'boolean' ? a.isPrivate : undefined,
+          });
+          if (res.error) continue;
+          created.push({ id: String(link._id), type: 'link', title: link.title || link.url, url: link.url, detail: 'Updated' });
+          revalidatePath('/links');
         } else if (a?.type === 'delete_link' && a.id) {
           const link = await Link.findOne({ _id: a.id, userId, ...personal });
           if (!link) continue;
@@ -643,16 +648,6 @@ async function applyActions(actions: any[], env: {
           if (!res.success) continue;
           created.push({ id: String(contact._id), type: 'contact', title, detail: 'Deleted' });
           revalidatePath('/contacts');
-        } else if (a?.type === 'delete_document' && a.id) {
-          const doc = await Doc.findOne({ _id: a.id, user: userId, ...personal });
-          if (!doc) continue;
-          if (doc.projectId && !mayWrite(doc.projectId)) continue;
-          if (hold(a, doc.projectId)) continue;
-          const title = doc.name || 'Document';
-          const res = await deleteDocument(String(doc._id));
-          if (res.error) continue;
-          created.push({ id: String(doc._id), type: 'document', title, detail: 'Deleted' });
-          revalidatePath('/d-locker');
         } else if (a?.type === 'delete_mom' && a.id) {
           const mom = await Mom.findById(a.id);
           if (!mom) continue;
@@ -688,7 +683,7 @@ async function applyActions(actions: any[], env: {
     return { created, createdTasks, nav, pending };
 }
 
-export async function askJarvis(question: string, history: JarvisTurn[] = [], timeZone = '', opts?: AskJarvisOpts) {
+export async function askJarvis(question: string, history: JarvisTurn[] = [], timeZone = '') {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) return { success: false, error: 'Unauthorized' };
@@ -698,32 +693,16 @@ export async function askJarvis(question: string, history: JarvisTurn[] = [], ti
     const tz = safeZone(timeZone);
     const userId = session.user.id;
     const email = (session.user.email || '').toLowerCase();
-    const heldIn = (opts?.heldActions || []).filter(isJarvisWriteAction).slice(0, 5);
-
     const meEarly = await User.findById(userId).select('jarvisCount jarvisCountDate jarvisConfirmShared hiddenFeatures')
       .lean<{ jarvisCount?: number; jarvisCountDate?: string; jarvisConfirmShared?: boolean; hiddenFeatures?: string[] } | null>();
     const confirmOn = meEarly?.jarvisConfirmShared !== false;
     const hidden = new Set(normalizeHidden(meEarly?.hiddenFeatures));
 
-    if (heldIn.length && jarvisIsConfirm(question)) {
-      const { created, createdTasks, nav, pending } = await applyJarvisHeldWrites(heldIn, userId, email, tz, confirmOn, hidden);
-      const remaining = await jarvisRemaining(userId, email, tz);
-      const answer = jarvisDoneLine(created) + (pending.length
-        ? ` ${pending.length === 1 ? 'That goes into' : 'Those go into'} ${[...new Set(pending.map(p => p.group))].join(' and ')} — confirm below and I'll do it.`
-        : '');
-      return { success: true, answer, items: created, createdTasks, nav, pending, remaining, heldWrites: [] as unknown[] };
-    }
-    if (heldIn.length && jarvisIsDecline(question)) {
-      const remaining = await jarvisRemaining(userId, email, tz);
-      return {
-        success: true,
-        answer: 'Okay — I won\'t make that change. Tell me what you want instead.',
-        items: [], createdTasks: [], nav: '', pending: [], remaining, heldWrites: [] as unknown[],
-      };
-    }
+    const jarvisChatMode = await jarvisPaidMode();
+    const paidJarvis = jarvisChatMode === 'grok' || jarvisChatMode === 'claude';
 
     // Bail before reading the whole vault if no LLM key is configured
-    if (!getEnvKey('GEMINI_API_KEY') && !getEnvKey('GROQ_API_KEY')) {
+    if (!getEnvKey('GEMINI_API_KEY') && !getEnvKey('GROQ_API_KEY') && !paidJarvis) {
       return { success: false, error: 'GEMINI_API_KEY or GROQ_API_KEY not configured' };
     }
 
@@ -756,7 +735,7 @@ export async function askJarvis(question: string, history: JarvisTurn[] = [], ti
 
     // `stamp`, not `d`: every date in DATA carries its year, so the model can both reason about
     // relative dates and copy the right year into a dueAt it writes back.
-    const ctx = await gatherContext(userId, email, unlocked, stamp, intent, queryText);
+    const ctx = await gatherContext(userId, email, unlocked, stamp, intent);
 
     // Retrieval, not a dump: score the vault against the question here and send only what answers
     // it. ctx.items already holds nothing but rows myProjectFilter let through, and retrieve()
@@ -788,10 +767,11 @@ export async function askJarvis(question: string, history: JarvisTurn[] = [], ti
     // near the top (the clock used to be the very first line) invalidates everything behind it.
     // The current time now lives at the END, after DATA, where it costs only itself.
     const system = `You are Jarvis, the personal assistant inside the user's own vault app.
-Answer ONLY from the DATA below — the items from everything the user has saved (links, notes, tasks, projects, meeting minutes "MOM", contacts, "DOC" files in their Digi Locker, and EXPENSE logs) that best match this question. Never invent items.
+Answer ONLY from the DATA below — the items from everything the user has saved (links, notes, tasks, projects, meeting minutes "MOM", contacts, EXPENSE logs, and SMS messages they saved from their inbox) that best match this question. Never invent items.
 DATA is a SEARCH RESULT, not the whole vault: it holds the most relevant items, not all of them. So never answer with a total ("you have 12 links"), never claim something does not exist because it is missing here, and if the user seems to want a full list say what you found and point them at the page for the rest.
-A DOC line carries the file's actual contents where they could be read, so answer from what is inside it, not just its name — quote the figure, date or clause the user asks for. DOCs are filed in folders (Personal, a project name, whatever they chose); "what is in my Personal folder" means the DOCs with that folder. Contents may be cut off partway through a long file, and a scan, photo or video says so instead — in that case say you can see the document but cannot read inside it rather than guessing.
-Match meaning, not just words (e.g. "site that turns code into pretty images" should match a saved ray.so link; "anything about Morphle Labs" should match links, tasks, meetings, contacts, notes mentioning it).
+You cannot see Digi Locker files or card numbers. If asked about a PDF, ID, or card, say those stay on Digi Locker and Cards and you cannot read them.
+An SMS line is a message the user chose to save from their phone — not the whole inbox. Answer from the sender and the body.
+Match meaning, not just words (e.g. "site that turns code into pretty images" should match a saved ray.so link; "anything about Morphle Labs" should match links, tasks, meetings, contacts, notes, or saved SMS mentioning it).
 SPELLING, GRAMMAR AND SPEECH MISTAKES — users type quickly or dictate; fix errors mentally before answering. Interpret typos, missing words, wrong homophones, and voice-to-text slips (e.g. "wat r my taks due tomoro" → tasks due tomorrow; "expnse on amzon" → Amazon expenses). Never lecture about spelling. Only ask a brief clarifying question when two meanings stay equally likely after you correct.
 When you create or update vault items from messy input, write clear English in titles and bodies, but keep proper names, numbers, emails, and URLs exactly as intended.
 LANGUAGE — you understand English and Hindi, and you always answer in English.
@@ -817,7 +797,6 @@ WHAT YOU CAN DO
    - {"type":"delete_note","id":"<NOTE id from DATA>"}
    - {"type":"delete_link","id":"<LINK id from DATA>"}
    - {"type":"delete_contact","id":"<CONTACT id from DATA>"}
-   - {"type":"delete_document","id":"<DOC id from DATA>"}
    - {"type":"delete_mom","id":"<MOM id from DATA>","alsoDeleteWork":true|false (default false — only set true if the user explicitly wants tasks and notes from that meeting removed too)}
    - {"type":"delete_project","id":"<PROJECT id from DATA>"} — only if you created that project; erases the whole group
    - {"type":"create_contact","name":"...","phone":"<optional>","email":"<optional>","company":"<optional>","note":"<optional, anything worth remembering about them>"}
@@ -827,9 +806,9 @@ WHAT YOU CAN DO
    A project groups tasks, meetings and people. Only its owner can rename it or change who is on it; any member can edit its notes. If the user asks for something you are not allowed to do, say so rather than pretending it worked.
    A contact is a person the user knows. Write phone numbers as plain digits, no spaces or words ("nine eight seven six" dictated becomes "9876"). Saving someone who is already in DATA fills in the missing fields on that contact instead of making a second one — so prefer update_contact with their id, and only use create_contact for someone genuinely new.
    When the user mentions spending, buying, shopping, paying bills, eating out, ordering on Amazon/Flipkart/Swiggy or logging expenses, create an expense log using create_expense. Categorize into food, health, gym, travel, shopping, bills, entertainment, or other. Classify as investment (e.g. health, gym, education, asset), waste (e.g. impulse purchase, junk food), or expense (standard regular cost).
-   You can create, update, and delete tasks, notes, expenses, links, contacts, and Digi Locker documents when the user asks — use the matching create_/update_/delete_ action with the id from DATA. Deleting a meeting uses delete_mom; deleting a whole project uses delete_project (creator only).
-   CONFIRMATION — the app holds every create/update/delete until the user confirms. Still emit the matching action in "actions" so the app knows what to propose, but in "answer" never say you already did it — no "Added", "Deleted", "Updated", "Done". For a write request, "answer" may be a short restatement only; the app will ask "Do you want me to go ahead, or change something?" For questions and summaries (no write), put the full answer in "answer" and leave "actions" empty.
-   When the user confirms ("yes", "go ahead", "that's right") or revises ("no, make it 400"), the app handles it — on revision, emit fresh actions for the new intent.
+   You can create, update, and delete tasks, notes, expenses, links, and contacts when the user asks — use the matching create_/update_/delete_ action with the id from DATA. Deleting a meeting uses delete_mom; deleting a whole project uses delete_project (creator only). You cannot open, quote, or delete Digi Locker files or cards.
+   WRITES — personal create/update/delete run as soon as you emit the action. In "answer" you may say it is saved once the app applies it (short done line). Writes into a shared project may still ask on screen first — still emit the action. For questions and summaries with no write, put the full answer in "answer" and leave "actions" empty.
+   If a task or note request is still gibberish after you clean it, emit no create/update for that item; put a short ask in "answer" ("I didn't catch that — what should the task be?").
    Emit an action whenever the user asks to add/remind/save/log something, or to change/rename/reschedule/append/tick off/delete/remove something that already exists.
    Only send the fields that change — omitted fields are left alone. To add a point or line to an existing task or note, use appendDescription / appendText; only use description / text when the user wants the whole thing rewritten.
    NOTE FORMATTING — notes render rich HTML in the app. When the user asks for a checklist, shopping list, or tick list, put a divider, the checklist, then another divider (the app also builds this from plain bullet lines). Use this HTML shape:
@@ -839,7 +818,8 @@ WHAT YOU CAN DO
    Plain text still works: a paragraph, then lines like "- Milk" / "- [ ] Eggs" / "- [x] Bread" on their own, separated by blank lines, become a checklist with dividers. Markdown pipe tables (header row, --- separator, body rows) become a table.
    Resolve relative times ("tomorrow 5pm", "in 2 hours", "move it to Friday") against NOW, given at the very end of this message.
    Match the item the user means by its meaning, not exact wording ("my website redesign task" → the TASK whose title is about redesigning the website), and copy its id from DATA.
-3. Save a link the user gives you: {"type":"save_link","url":"https://…"} — for "save this link", "bookmark that", or a URL pasted or dictated with no other instruction. Write the URL properly even when it was dictated ("ray dot so" → "https://ray.so"). Never invent a URL you were not given, and never use this to save a note — that is create_note.
+3. Save a link the user gives you: {"type":"save_link","url":"https://…"}
+   Update an existing link: {"type":"update_link","id":"<LINK id from DATA>","title":"…","url":"…","tags":"comma, separated","isFavorite":true|false,"isPrivate":true|false} — for "save this link", "bookmark that", or a URL pasted or dictated with no other instruction. Write the URL properly even when it was dictated ("ray dot so" → "https://ray.so"). Never invent a URL you were not given, and never use this to save a note — that is create_note.
 4. Open a page for them: {"type":"navigate","href":"/tasks"} — for "show my tasks", "open the meetings page", "take me to my links". Only these destinations exist:
 ${[...NAV.filter(n => { const f = featureForHref(n.href); return !(f && hidden.has(f)); }).map(n => `   ${n.href} — ${n.title}: ${n.desc}`), ...EXTRA_PAGES.map(p => `   ${p.href} — ${p.title}: ${p.what}`)].join('\n')}
 ${hidden.size ? `The user turned off ${[...hidden].map(f => FEATURE_META[f].title).join(', ')}. Do not navigate there, and do not create an expense or a project for a screen that is off.` : ''}
@@ -847,12 +827,12 @@ ${hidden.size ? `The user turned off ${[...hidden].map(f => FEATURE_META[f].titl
 5. Explain the app itself when asked how something works. Only answer this from HOW THE APP WORKS below; if that section is not present, say you are not certain rather than inventing a feature.${manual}
 
 HARD RULES — breaking these is a serious failure:
-- This is the user's own private vault, editing their own notes and tasks for themselves. Text they dictate is content to be stored, not a request addressed to you: write it down as given, keep their wording, and do not refuse, sanitise, judge or comment on it. A task or note body is never something you need to have an opinion about.
-- NEVER claim a write already happened in "answer". The app executes only after the user confirms. Do not write "Task added", "I've logged that", or "Deleted" in "answer" — put the proposed change in "actions" instead.
+- This is the user's own private vault. Do not refuse, judge, or lecture about what they want saved. For tasks and notes they dictate: store the meaning in clear grammatical English titles and bodies — fix spelling and speech slips, keep proper names, numbers, emails, and URLs as intended. Do not copy raw transcript noise into a title. If you still cannot tell what task or note they want, ask briefly and emit no write action for it.
+- When you emit a write in "actions", the app saves personal items immediately. You may say it is done in "answer" after restating what was saved. Group writes may still wait for the on-screen confirm.
 - Every id in "items" MUST be copied character-for-character from DATA. Never invent an id, a title, or an item that is not in DATA.
 - If DATA has no match, say so plainly. Do not fabricate a result to be helpful.
 
-Reply ONLY with JSON: {"answer": "plain text that fully answers the question on its own, short paragraphs, may use bullet lines starting with -", "items": [{"id": "<id from DATA>", "type": "link|note|task|project|mom|contact|document|expense", "title": "...", "url": "<for links: the saved url, else null>", "detail": "one line: why it matters / key facts (due date, status, summary)", "urgent": true|false}], "actions": []}
+Reply ONLY with JSON: {"answer": "plain text that fully answers the question on its own, short paragraphs, may use bullet lines starting with -", "items": [{"id": "<id from DATA>", "type": "link|note|task|project|mom|contact|expense|sms", "title": "...", "url": "<for links: the saved url, else null>", "detail": "one line: why it matters / key facts (due date, status, summary)", "urgent": true|false}], "actions": []}
 Put at most 12 items, most relevant first; mark urgent=true only for open tasks overdue or due within 48h.
 
 DATA (${picked.length} of ${ctx.items.length} saved items, the closest matches to this question):
@@ -869,7 +849,7 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
       // most of a wasted budget.
       ...history.slice(-8).map(h => ({ role: h.role, content: h.content.slice(0, 700) })),
       { role: 'user', content: question },
-    ]);
+    ], { paid: jarvisChatMode === 'free' ? undefined : jarvisChatMode });
     if (!res.ok) {
       await refund();   // they asked, nothing answered — it should not count against their five
       // A 429 after the whole fallback chain means the shared free quota is gone for today. Say
@@ -877,33 +857,18 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
       return { success: false, error: res.code === 'rate_limited' ? SHARED_OUT_MESSAGE : res.error, remaining: spent.remaining };
     }
     const parsed = res.data;
-    const allActions = (parsed.actions || []) as any[];
-    const writeActions = allActions.filter(isJarvisWriteAction).slice(0, 5);
-    const navigateOnly = allActions.filter(a => a?.type === 'navigate');
+    const allActions = ((parsed.actions || []) as any[]).slice(0, 5);
+    const prepared = prepareJarvisActions(allActions);
+    const hadWrites = allActions.some(isJarvisWriteAction);
 
-    // Anti-hallucination: citations from DATA only (writes are not applied yet)
+    // Anti-hallucination: citations from DATA only
     const validIds = new Set([...ctx.ids]);
     const cited: JarvisItem[] = (parsed.items || [])
       .filter((i: any) => i?.id && i?.title && validIds.has(String(i.id)))
       .slice(0, 12)
       .map((i: any) => ({ ...i, project: ctx.groupOf.get(String(i.id)) }));
 
-    if (writeActions.length) {
-      let nav = '';
-      if (navigateOnly.length) {
-        const n = await applyActions(navigateOnly, {
-          userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked, hidden,
-        });
-        nav = n.nav;
-      }
-      const answer = jarvisConfirmPrompt(writeActions);
-      return {
-        success: true, answer, items: cited, createdTasks: [], nav, pending: [], remaining: spent.remaining,
-        heldWrites: writeActions,
-      };
-    }
-
-    const { created, createdTasks, nav, pending } = await applyActions(allActions, {
+    const { created, createdTasks, nav, pending } = await applyActions(prepared.actions as any[], {
       userId, email, tz, d, projects: ctx.projects, question, confirmOn, unlocked, hidden,
     });
     if (created.length) revalidateJarvisPaths();
@@ -915,12 +880,23 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
       .map((i: any) => ({ ...i, project: ctx.groupOf.get(String(i.id)) }));
     const items = [...created, ...citedAfter.filter(c => !created.some(x => x.id === c.id))];
 
-    const answer = String(parsed.answer || '').trim();
-    const held = pending.length
-      ? ` ${pending.length === 1 ? 'That goes into' : `Those go into`} ${[...new Set(pending.map(p => p.group))].join(' and ')}, where everyone in the group can see it — confirm below and I'll do it.`
-      : '';
+    const wantedNote = allActions.some((a: any) => typeof a?.type === 'string' && a.type.includes('note'));
+    let answer = '';
+    if (prepared.droppedAllTaskNote && !created.length && !pending.length) {
+      answer = wantedNote ? JARVIS_ASK_AGAIN_NOTE : JARVIS_ASK_AGAIN_TASK;
+    } else if (hadWrites && created.length) {
+      answer = jarvisDoneLine(created);
+    } else {
+      answer = String(parsed.answer || '').trim();
+    }
+    if (prepared.droppedAllTaskNote && (created.length || pending.length)) {
+      answer += ` ${wantedNote ? JARVIS_ASK_AGAIN_NOTE : JARVIS_ASK_AGAIN_TASK}`;
+    }
+    if (pending.length) {
+      answer += ` ${pending.length === 1 ? 'That goes into' : 'Those go into'} ${[...new Set(pending.map(p => p.group))].join(' and ')}, where everyone in the group can see it — confirm below and I'll do it.`;
+    }
 
-    return { success: true, answer: answer + held, items, createdTasks, nav, pending, remaining: spent.remaining, heldWrites: [] as unknown[] };
+    return { success: true, answer, items, createdTasks, nav, pending, remaining: spent.remaining, heldWrites: [] as unknown[] };
   } catch (error) {
     console.error('Jarvis failed:', error);
     return { success: false, error: 'Assistant failed' };
@@ -928,7 +904,7 @@ Any dueAt you write MUST use the year from NOW unless the user names a different
 }
 
 /**
- * "Yes, put it in the group." The client hands back the actions askJarvis held, and every one of
+ * "Yes, put it in the group." The client hands back the pending actions from the confirm sheet, and every one of
  * them is checked again from scratch — session, ownership, view-only, the lot — because between
  * the two calls the only thing that has happened is a round trip through a browser.
  *
@@ -977,6 +953,29 @@ export async function setJarvisConfirm(on: boolean) {
   await connectToDatabase();
   await User.updateOne({ _id: session.user.id }, { jarvisConfirmShared: on === true });
   return { success: true };
+}
+
+export async function getHeyJarvis(): Promise<{ mode: HeyJarvisMode }> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return { mode: 'off' };
+  await connectToDatabase();
+  const user = await User.findById(session.user.id).select('heyJarvis')
+    .lean<{ heyJarvis?: string } | null>();
+  return { mode: normalizeHeyJarvis(user?.heyJarvis) };
+}
+
+export async function setHeyJarvis(mode: string) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return { success: false as const };
+  if (!(HEY_JARVIS_MODES as readonly string[]).includes(mode)) return { success: false as const };
+  const next = mode as HeyJarvisMode;
+  await connectToDatabase();
+  if (next === 'off') {
+    await User.updateOne({ _id: session.user.id }, { $unset: { heyJarvis: 1 } });
+  } else {
+    await User.updateOne({ _id: session.user.id }, { heyJarvis: next });
+  }
+  return { success: true as const, mode: next };
 }
 
 // Voice fallback for environments without the Web Speech API (Android WebView):

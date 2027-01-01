@@ -76,6 +76,9 @@ export interface IUser extends Document {
   // Screens this person turned off in Profile: 'expenses' | 'mom' | 'projects' | 'cards' | 'import'.
   // Absent or empty means all of them are showing. The records stay either way.
   hiddenFeatures?: string[];
+  // Optional wake phrase: off | listen only while the app is open | Android keeps listening in a
+  // foreground service. Absent reads as off.
+  heyJarvis?: string;
 }
 
 const UserSchema: Schema<IUser> = new Schema({
@@ -135,6 +138,7 @@ const UserSchema: Schema<IUser> = new Schema({
   reminderDefault: { type: String, enum: REMINDER_VALUES },
   // Not an enum: a stray value is ignored by normalizeHidden rather than failing the whole read.
   hiddenFeatures: [{ type: String }],
+  heyJarvis: { type: String },
 }, { timestamps: true });
 
 export const User: Model<IUser> = defineModel<IUser>('User', UserSchema);
