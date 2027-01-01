@@ -86,9 +86,17 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        HeyJarvisPlugin.consumeJarvisIntent(intent);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         ApkInstaller.resumePendingInstall(this);
+        HeyJarvisPlugin.consumeJarvisIntent(getIntent());
     }
 
     /**

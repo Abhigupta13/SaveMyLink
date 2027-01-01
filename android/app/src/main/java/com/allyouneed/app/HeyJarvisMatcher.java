@@ -15,10 +15,12 @@ final class HeyJarvisMatcher {
         if (folded.isEmpty()) return false;
         String[] tokens = folded.split(" ");
         if (tokens.length < 2) return false;
-        if (!isWake(tokens[0])) return false;
-        int until = Math.min(tokens.length, 4);
-        for (int i = 1; i < until; i++) {
-            if (isJarvis(tokens[i])) return true;
+        for (int i = 0; i < tokens.length - 1; i++) {
+            if (!isWake(tokens[i])) continue;
+            int until = Math.min(tokens.length, i + 4);
+            for (int j = i + 1; j < until; j++) {
+                if (isJarvis(tokens[j])) return true;
+            }
         }
         return false;
     }

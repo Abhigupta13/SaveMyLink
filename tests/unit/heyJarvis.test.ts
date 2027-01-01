@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { matchesHeyJarvis, normalizeHeyJarvis } from '@/lib/heyJarvis';
+import { matchesHeyJarvis, normalizeHeyJarvis, heyJarvisUnavailableMessage } from '@/lib/heyJarvis';
 
 describe('normalizeHeyJarvis', () => {
   test('absent or junk is off', () => {
@@ -18,6 +18,7 @@ describe('matchesHeyJarvis', () => {
     expect(matchesHeyJarvis('Hey Jarvis')).toBe(true);
     expect(matchesHeyJarvis('hey, jarvis!')).toBe(true);
     expect(matchesHeyJarvis('ok jarvis')).toBe(true);
+    expect(matchesHeyJarvis('so anyway hey jarvis')).toBe(true);
   });
 
   test('bare jarvis does not wake', () => {
@@ -34,5 +35,13 @@ describe('matchesHeyJarvis', () => {
     expect(matchesHeyJarvis('hello jarvis')).toBe(false);
     expect(matchesHeyJarvis('the jarvis')).toBe(false);
     expect(matchesHeyJarvis('is jarvis ready')).toBe(false);
+  });
+});
+
+describe('heyJarvisUnavailableMessage', () => {
+  test('maps reasons', () => {
+    expect(heyJarvisUnavailableMessage('android')).toMatch(/Android 12/);
+    expect(heyJarvisUnavailableMessage('mic')).toMatch(/microphone/i);
+    expect(heyJarvisUnavailableMessage('model')).toMatch(/voice/i);
   });
 });

@@ -7,6 +7,8 @@ const HeyJarvisWeb: HeyJarvisPlugin = {
   requestPermissions: async () => ({ microphone: 'prompt' }),
   requestMicAccess: async () => ({ microphone: 'prompt' }),
   getListeningMode: async () => ({ mode: 'off' }),
+  getWakeStatus: async () => ({ listening: false, mode: 'off' }),
+  downloadWakeModel: noop,
   start: async () => {},
   stop: noop,
   speak: async () => {},

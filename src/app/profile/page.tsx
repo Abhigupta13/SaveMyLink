@@ -19,9 +19,12 @@ import { shareUrl } from '@/lib/url';
 import { isNativeApp } from '@/lib/nativeBridge';
 import { amIAdmin } from '@/actions/admin';
 import { getJarvisConfirm, setJarvisConfirm } from '@/actions/jarvis';
-import type { HeyJarvisMode } from '@/lib/heyJarvis';
+import type { HeyJarvisMode, HeyJarvisUnavailableReason } from '@/lib/heyJarvis';
+import { heyJarvisUnavailableMessage } from '@/lib/heyJarvis';
 import { ensureMicForHeyJarvis, stopHeyJarvisNative, syncHeyJarvisNative } from '@/lib/heyJarvisSync';
+import { HeyJarvisNative } from '@/lib/native/heyJarvisPlugin';
 import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
 
 function heyJarvisFailMessage(e: unknown): string {
   const code = e instanceof Error ? e.message : '';
@@ -49,10 +52,22 @@ const FEATURE_ICONS: Record<HideableFeature, typeof Wallet> = {
  * lives in there with the other ways of ceasing to be this person. Deleting the account is the
  * only thing left alone in a card of its own.
  */
+async function heyJarvisIsListening(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return true;
+  try {
+    const st = await HeyJarvisNative.getWakeStatus();
+    return st.listening;
+  } catch {
+    return false;
+  }
+}
+
 export default function ProfilePage() {
   const { toast } = useFeedback();
   const { privateSafe, setPrivateSafe, setPinModalOpen, isFeatureOff, saveFeatureHidden, heyJarvis, saveHeyJarvis } = useUser();
   const { status } = useSession();
+  const [heyWakeLine, setHeyWakeLine] = useState<string | null>(null);
+  const [heyWakeReason, setHeyWakeReason] = useState<HeyJarvisUnavailableReason | null>(null);
   const [admin, setAdmin] = useState(false);
   const [askFirst, setAskFirst] = useState(true);   // Jarvis confirms before writing into a group
   const [remind, setRemind] = useState<ReminderChoice>(DEFAULT_CHOICE);   // what every new task starts on
@@ -70,6 +85,39 @@ export default function ProfilePage() {
     if (status !== 'authenticated') return;
     amIAdmin().then(r => setAdmin(r.admin)).catch(() => {});
   }, [status]);
+
+  useEffect(() => {
+    if (!native || heyJarvis === 'off') {
+      setHeyWakeLine(null);
+      setHeyWakeReason(null);
+      return;
+    }
+    let rem: PluginListenerHandle | undefined;
+    const refresh = async () => {
+      try {
+        const st = await HeyJarvisNative.getWakeStatus();
+        if (st.listening) {
+          setHeyWakeReason(null);
+          setHeyWakeLine(null);
+          return;
+        }
+        if (st.reason) {
+          setHeyWakeReason(st.reason);
+          setHeyWakeLine(heyJarvisUnavailableMessage(st.reason));
+        }
+      } catch {
+        /* not on device */
+      }
+    };
+    void refresh();
+    void HeyJarvisNative.addListener('unavailable', ev => {
+      const reason = ev?.reason;
+      if (!reason) return;
+      setHeyWakeReason(reason);
+      setHeyWakeLine(heyJarvisUnavailableMessage(reason));
+    }).then(h => { rem = h; });
+    return () => { void rem?.remove(); };
+  }, [native, heyJarvis]);
 
   // "Get the Android app" is noise to somebody reading it inside the Android app. Defaulting to
   // false rather than true on purpose: the web is the case that matters here, and it must not
@@ -228,9 +276,11 @@ export default function ProfilePage() {
                 <span className="set-row-sub">
                   {heyJarvis === 'off'
                     ? 'Say Hey Jarvis to open the assistant. Off by default.'
-                    : heyJarvis === 'running'
-                      ? 'Keeps listening after you leave the app — Stop on the notification anytime.'
-                      : 'Listens only while this app is on screen.'}
+                    : heyWakeLine
+                      ? heyWakeLine
+                      : heyJarvis === 'running'
+                        ? 'Keeps listening after you leave the app — Stop on the notification anytime.'
+                        : 'Say Hey Jarvis or Ok Jarvis while this app is open.'}
                 </span>
               </span>
               <span className="switch">
@@ -266,12 +316,34 @@ export default function ProfilePage() {
                       toast('Could not save that', 'error');
                       return;
                     }
-                    toast('Hey Jarvis is on', 'success');
+                    if (Capacitor.isNativePlatform() && !(await heyJarvisIsListening())) {
+                      toast(heyWakeLine || 'Could not start listening', 'error');
+                      return;
+                    }
+                    toast('Hey Jarvis is listening', 'success');
                   }}
                 />
                 <span className="slider round"></span>
               </span>
             </span>
+            {heyJarvis !== 'off' && heyWakeReason === 'model' && native && (
+              <button
+                type="button"
+                className="seg-btn"
+                style={{ marginTop: 8 }}
+                onClick={async () => {
+                  try {
+                    await HeyJarvisNative.downloadWakeModel();
+                    toast('Downloading English voice…', 'success');
+                    if (heyJarvis === 'open' || heyJarvis === 'running') await syncHeyJarvisNative(heyJarvis);
+                  } catch {
+                    toast('Could not start download', 'error');
+                  }
+                }}
+              >
+                Download voice
+              </button>
+            )}
             {heyJarvis !== 'off' && (
               <div className="seg-group" role="group" aria-label="How long Hey Jarvis listens">
                 <button
