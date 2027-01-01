@@ -71,15 +71,15 @@ Roles and the Private Safe rule are in [access.md](access.md).
 
 ## Jarvis
 
-Floating assistant (`JarvisWidget`) on signed-in screens except auth and the suspended page.
+Floating assistant (`JarvisWidget`) on signed-in screens except auth and the suspended page. Tap Jarvis or say Hey Jarvis and a translucent overlay covers the current screen (the page stays visible underneath). You and Jarvis’s words show as the conversation while you talk — including a live caption of what you are saying. Close with ✕, the Android back button, or the Jarvis button again — not by tapping the page underneath.
 
 - Answers from the person's own records (local retrieval, then the model): links, notes, tasks, projects, meetings, contacts, expenses, and messages saved from SMS. Not Digi Locker files. Not cards.
 - Can save a link, navigate, and create or update records. Cannot open, quote, or delete Digi Locker files or cards.
 - Personal creates and updates save as soon as Jarvis understands them (titles and bodies are cleaned up from speech). If a task or note still does not make sense, Jarvis asks again and does not save it. Writes that touch a shared project still ask on screen first. The shared confirm step can be turned off in Profile (`jarvisConfirmShared`, default on).
 - "How do I…?" loads the in-app manual (`src/lib/manual.ts`) only for those questions.
-- Voice questions are transcribed, then answered. On the phone app, the mic uses the browser’s echo cancellation and noise suppression so fan and room hum are less likely to be transcribed as speech.
+- Voice questions are transcribed, then answered. On the Android app, Jarvis speaks with the phone’s own speech engine and listens through the microphone only after wake listening has fully stopped. On the phone app, the mic uses echo cancellation and noise suppression so fan and room hum are less likely to be transcribed as speech.
 - One hundred questions per person per calendar day in their timezone (a fuse against runaway loops). Admins are exempt. Everyone still shares the founder’s free Gemini and Groq keys — when that shared pool is empty, the message says so.
-- **Hey Jarvis** (off by default). In Profile **Features**, turn it on and choose **This app** (web or APK — listens only while you are on screen) or **Keep listening** (Android APK only — a foreground notification with **Stop**). Saying “Hey Jarvis” (or close variants) opens the assistant already listening. Wake listening stays on the device; idle audio is not sent for transcription. Nothing listens while the app is force-stopped. Android wake needs APK 2.0.1+; older shells cannot start the listener.
+- **Hey Jarvis** (off by default). In Profile **Features**, turn it on and choose **This app** (web or APK — listens only while you are on screen) or **Keep listening** (Android APK only — a foreground notification with **Stop**). The assistant opens when you tap Jarvis or say **Hey Jarvis** / **Ok Jarvis** — not from other speech, then greets you out loud on Android (APK 2.0.3+). Wake listening stays on the device; idle audio is not sent for transcription. Android does not duck music or play the listening chime on each restart (APK 2.0.3+). Nothing listens while the app is force-stopped. Android wake needs APK 2.0.1+; older shells cannot start the listener.
 - On Android, long-press the app icon and tap **Ask Jarvis** to open the assistant already listening (without turning on Hey Jarvis).
 - While Private Safe is locked, Jarvis does not see private personal content. Jarvis never receives card numbers or Digi Locker file contents, even when the safe is open.
 

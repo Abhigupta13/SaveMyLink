@@ -13,12 +13,16 @@ function nativeFail(e: unknown): Error {
 export async function syncHeyJarvisNative(mode: HeyJarvisMode) {
   if (!Capacitor.isNativePlatform()) return;
   try {
-    await HeyJarvisNative.stop();
-    if (mode === 'open' || mode === 'running') {
-      const perm = await HeyJarvisNative.requestMicAccess();
-      if (perm.microphone !== 'granted') throw new Error('mic');
-      await HeyJarvisNative.start({ mode });
+    if (mode === 'off') {
+      await HeyJarvisNative.stop();
+      return;
     }
+    const cur = await HeyJarvisNative.getListeningMode();
+    if (cur.mode === mode) return;
+    await HeyJarvisNative.stop();
+    const perm = await HeyJarvisNative.requestMicAccess();
+    if (perm.microphone !== 'granted') throw new Error('mic');
+    await HeyJarvisNative.start({ mode });
   } catch (e) {
     throw nativeFail(e);
   }

@@ -7,8 +7,11 @@ export interface HeyJarvisPlugin {
   checkPermissions(): Promise<{ microphone: MicPermissionState }>;
   requestPermissions(): Promise<{ microphone: MicPermissionState }>;
   requestMicAccess(): Promise<{ microphone: MicPermissionState }>;
+  getListeningMode(): Promise<{ mode: HeyJarvisMode }>;
   start(options: { mode: Exclude<HeyJarvisMode, 'off'> }): Promise<void>;
   stop(): Promise<void>;
+  speak(options: { text: string; lang?: string }): Promise<void>;
+  stopSpeak(): Promise<void>;
   addListener(
     eventName: 'wake' | 'stopped',
     listenerFunc: () => void,

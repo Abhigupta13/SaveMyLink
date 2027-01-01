@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `14` / `2.0.1`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `15` / `2.0.2`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.
@@ -18,6 +18,10 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 1 Jan 2027 — Jarvis on Android speaks on Hey Jarvis and on replies (native TTS), hands off the mic before listening, and Hey Jarvis no longer ducks music or restarts like an on/off switch (APK `16` / `2.0.3`). Updated `docs/features.md` and `docs/tech.md`.
+- 1 Jan 2027 — Jarvis overlay closes only with ✕, back, or the Jarvis button — not a tap on the page underneath. Updated `docs/features.md`.
+- 1 Jan 2027 — Jarvis opens as a translucent overlay over the current screen so you can read both sides of the talk (live caption while listening). Updated `docs/features.md`.
+- 1 Jan 2027 — Hey Jarvis mutes the Android listening chime, wakes only on Hey/Ok Jarvis (not other speech or partials), and does not reopen if already open (APK `15` / `2.0.2`). Updated `docs/features.md`.
 - 1 Jan 2027 — Hey Jarvis starts SpeechRecognizer on the Android main thread so Profile can turn it on (APK `14` / `2.0.1`). Updated `docs/features.md`.
 - 1 Jan 2027 — Admin **Jarvis chat** Free, Paid Grok, or Paid Claude (global); keys `PAID_GROK_API_KEY` / `PAID_CLAUDE_API_KEY`; Free stays Gemini then Groq. Updated `docs/tech.md`, `docs/access.md`, `docs/business.md`, and `/terms`.
 - 1 Jan 2027 — Vault lists share PageHeader/tabs/sheets, confirm on destructive actions, `?id=` / `?section=` deep links from search, digest, SMS, and notifications; categories and locker rename; Jarvis `update_link`. Updated `docs/features.md` and `docs/crud-gaps.md`.
@@ -26,7 +30,7 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 - 1 Jan 2027 — Jarvis saves personal writes immediately; unclear tasks/notes are asked again (no 5s hold). Shared-group confirm unchanged. Updated `docs/features.md`.
 - 1 Jan 2027 — Phone bottom bar is Home, Cards, Notes, Tasks, and Profile. Meetings and Expenses stay on Home. Updated `docs/features.md`.
 - 1 Jan 2027 — Jarvis can answer from saved SMS (and the rest of the vault) but not Digi Locker files or cards. Updated `docs/features.md`, `docs/access.md`, `docs/tech.md`, and `/terms`.
-- 1 Jan 2027 — Profile **Hey Jarvis** (off by default): This app or Android Keep listening; admin links sit above About. APK `14` / `2.0.1`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
+- 1 Jan 2027 — Profile **Hey Jarvis** (off by default): This app or Android Keep listening; admin links sit above About. APK `15` / `2.0.2`. Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `/terms`.
 - 1 Jan 2027 — Save from SMS: scrolling no longer opens a message; Select all; selection tray with Save / Remove. Updated `docs/features.md`.
 - 1 Jan 2027 — In-app APK update refuses a file that is not newer than the installed app, and the banner re-checks on resume so a successful install hides it. Updated `docs/access.md`.
 - 1 Jan 2027 — Jarvis: quieter phone voice (browser AEC/NS on the Whisper path), Android long-press **Ask Jarvis** shortcut (`com.allyouneed.app://jarvis`), daily cap 100 per user (APK `11` / `1.7.0`). Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `docs/business.md`.

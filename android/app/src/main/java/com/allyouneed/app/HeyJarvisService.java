@@ -16,12 +16,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
-import java.util.ArrayList;
-import java.util.Locale;
 
 /** Foreground mic for "Keep listening" — stops when the user taps Stop or turns the setting off. */
 public class HeyJarvisService extends Service {
@@ -30,14 +27,26 @@ public class HeyJarvisService extends Service {
     static final String CHANNEL_ID = "hey_jarvis_listen";
     static final int NOTIF_ID = 4107;
 
+    private static volatile boolean running;
+
+    static boolean isRunning() {
+        return running;
+    }
+
     private SpeechRecognizer speechRecognizer;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private BroadcastReceiver stopReceiver;
+    private final HeyJarvisListen listen = new HeyJarvisListen();
     private boolean listening;
+    private long lastWakeAt;
+    private final Runnable restartListen = () -> {
+        if (!listening) startRecognizer();
+    };
+    private BroadcastReceiver stopReceiver;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        running = true;
         createChannel();
         stopReceiver =
             new BroadcastReceiver() {
@@ -64,7 +73,7 @@ public class HeyJarvisService extends Service {
         } else {
             startForeground(NOTIF_ID, notification);
         }
-        scheduleListen();
+        scheduleListen(0);
         return START_STICKY;
     }
 
@@ -100,90 +109,82 @@ public class HeyJarvisService extends Service {
             .build();
     }
 
-    private void scheduleListen() {
-        mainHandler.post(
-            () -> {
-                if (!listening) startRecognizer();
-            });
+    private void scheduleListen(int error) {
+        mainHandler.removeCallbacks(restartListen);
+        mainHandler.postDelayed(restartListen, HeyJarvisListen.restartDelay(error));
     }
 
     private void startRecognizer() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
-        if (speechRecognizer != null) {
-            try {
-                speechRecognizer.destroy();
-            } catch (RuntimeException ignored) {
-            }
-            speechRecognizer = null;
+        if (listening) return;
+        if (!HeyJarvisListen.available(this)) return;
+        if (speechRecognizer == null) {
+            speechRecognizer = HeyJarvisListen.createRecognizer(this, serviceListener());
         }
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-        speechRecognizer.setRecognitionListener(
-            new RecognitionListener() {
-                @Override
-                public void onReadyForSpeech(Bundle params) {
-                    listening = true;
-                }
-
-                @Override
-                public void onBeginningOfSpeech() {}
-
-                @Override
-                public void onRmsChanged(float rmsdB) {}
-
-                @Override
-                public void onBufferReceived(byte[] buffer) {}
-
-                @Override
-                public void onEndOfSpeech() {}
-
-                @Override
-                public void onError(int error) {
-                    listening = false;
-                    scheduleListen();
-                }
-
-                @Override
-                public void onResults(Bundle results) {
-                    listening = false;
-                    handleResults(results);
-                    scheduleListen();
-                }
-
-                @Override
-                public void onPartialResults(Bundle partialResults) {
-                    handleResults(partialResults);
-                }
-
-                @Override
-                public void onEvent(int eventType, Bundle params) {}
-            });
-
-        Intent listenIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-        listenIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        listenIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         try {
-            speechRecognizer.startListening(listenIntent);
+            listen.beginListening(speechRecognizer, this);
         } catch (RuntimeException e) {
             listening = false;
         }
     }
 
-    private void handleResults(Bundle bundle) {
-        if (bundle == null) return;
-        ArrayList<String> matches = bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (matches == null) return;
-        for (String text : matches) {
-            if (HeyJarvisMatcher.matches(text)) {
-                onWakeDetected();
-                return;
+    private RecognitionListener serviceListener() {
+        return new RecognitionListener() {
+            @Override
+            public void onReadyForSpeech(Bundle params) {
+                listening = true;
+                listen.restoreBeep(HeyJarvisService.this);
             }
-        }
+
+            @Override
+            public void onBeginningOfSpeech() {}
+
+            @Override
+            public void onRmsChanged(float rmsdB) {}
+
+            @Override
+            public void onBufferReceived(byte[] buffer) {}
+
+            @Override
+            public void onEndOfSpeech() {}
+
+            @Override
+            public void onError(int error) {
+                listening = false;
+                listen.restoreBeep(HeyJarvisService.this);
+                scheduleListen(error);
+            }
+
+            @Override
+            public void onResults(Bundle results) {
+                listening = false;
+                listen.restoreBeep(HeyJarvisService.this);
+                if (handleWakeBundle(results)) return;
+                if (speechRecognizer != null) scheduleListen(0);
+            }
+
+            @Override
+            public void onPartialResults(Bundle partialResults) {
+                handleWakeBundle(partialResults);
+            }
+
+            @Override
+            public void onEvent(int eventType, Bundle params) {}
+        };
+    }
+
+    private boolean handleWakeBundle(Bundle bundle) {
+        if (!HeyJarvisListen.bundleHasWake(bundle)) return false;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastWakeAt < 2000) return true;
+        lastWakeAt = now;
+        onWakeDetected();
+        return true;
     }
 
     private void onWakeDetected() {
         listening = false;
+        mainHandler.removeCallbacks(restartListen);
+        listen.restoreBeep(this);
         if (speechRecognizer != null) {
             try {
                 speechRecognizer.cancel();
@@ -204,7 +205,10 @@ public class HeyJarvisService extends Service {
 
     @Override
     public void onDestroy() {
+        running = false;
         listening = false;
+        mainHandler.removeCallbacks(restartListen);
+        listen.restoreBeep(this);
         if (speechRecognizer != null) {
             try {
                 speechRecognizer.destroy();
