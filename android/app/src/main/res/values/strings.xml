@@ -4,4 +4,6 @@
     <string name="title_activity_main">ALL you need</string>
     <string name="package_name">com.allyouneed.app</string>
     <string name="custom_url_scheme">com.allyouneed.app</string>
+    <string name="jarvis_shortcut_short">Ask Jarvis</string>
+    <string name="jarvis_shortcut_long">Ask Jarvis by voice</string>
 </resources>

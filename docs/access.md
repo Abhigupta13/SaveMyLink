@@ -102,7 +102,7 @@ Resolved in this order (`src/lib/sarvamAccess.ts`):
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Jarvis questions | 5 per user per local calendar day. Admins exempt | `src/lib/jarvisLimit.ts` |
+| Jarvis questions | 100 per user per local calendar day (loop fuse). Admins exempt. Shared free AI keys still cap everyone | `src/lib/jarvisLimit.ts` |
 | Shared Gemini pool | One founder key for every user. Empty pool returns a specific message | `src/lib/llm.ts` |
 | Email code | 5 attempts, 10-minute life | `src/lib/otp.ts` |
 | PIN | 5 attempts, then 15 minutes | `src/lib/pinLock.ts` |
@@ -116,7 +116,7 @@ There is no feature-flag service. Per-user switches that exist: `jarvisConfirmSh
 ## Android in-app update (APK 1.6+)
 
 - **Who:** Signed-in user on the native APK when the installed `versionCode` is behind `LATEST` in `src/lib/appRelease.ts`.
-- **What happens:** **Get the update** downloads `https://allyouneedvault.vercel.app/app-debug.apk` (or the same host as the loaded site on a preview) with a `?v=versionCode` query, then opens the system install sheet. Requires `REQUEST_INSTALL_PACKAGES` and one-time **allow installs from this source** for ALL you need if Android asks.
+- **What happens:** **Get the update** downloads `https://allyouneedvault.vercel.app/app-debug.apk` (or the same host as the loaded site on a preview) with a `?v=versionCode` query, then opens the system install sheet. A file whose `versionCode` is not higher than the one already on the phone is refused (that used to look installed and leave the banner up). After you come back from the installer, the banner reads the installed build again. Requires `REQUEST_INSTALL_PACKAGES` and one-time **allow installs from this source** for ALL you need if Android asks.
 - **Older APKs:** No `AppUpdate` plugin — the banner links to the versioned APK URL; the WebView may still route through Chrome until 1.6 is installed.
 - **Public `/download`:** Still reachable without a session; first-time install instructions. In-app updates use the same APK file as the download button.
 

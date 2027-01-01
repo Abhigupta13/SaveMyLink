@@ -42,12 +42,12 @@ export interface Release {
  * an update is worth their data allowance is the audience.
  */
 export const LATEST: Release = {
-  versionCode: 10,
-  versionName: '1.6.3',
+  versionCode: 11,
+  versionName: '1.7.0',
   notes: [
+    'Long-press the app icon and tap Ask Jarvis — it opens already listening.',
+    'Jarvis voice ignores more room noise when you speak on the phone.',
     'Sign in with Google from the account picker on your phone — no Chrome tab for sign-in.',
-    'The app opens your vault directly instead of staying on Opening ALL you need.',
-    'Save from SMS — Allow SMS access opens the permission prompt on your phone.',
   ],
 };
 

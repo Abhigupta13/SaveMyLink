@@ -26,30 +26,49 @@ export default function UpdateBanner() {
 
   useEffect(() => {
     let cancelled = false;
+    let remove: (() => void) | undefined;
 
-    (async () => {
+    const check = async () => {
       const { Capacitor } = await import('@capacitor/core');
       if (!Capacitor.isNativePlatform()) return;
 
       const { App } = await import('@capacitor/app');
       const info = await App.getInfo();
       const code = installedCode(info);
-      if (code === null || !updateAvailable(code)) return;
+      if (cancelled) return;
+      if (code === null || !updateAvailable(code)) {
+        setShow(false);
+        return;
+      }
 
       try {
-        if (localStorage.getItem(dismissKey(LATEST.versionCode)) === '1') return;
+        if (localStorage.getItem(dismissKey(LATEST.versionCode)) === '1') {
+          setShow(false);
+          return;
+        }
       } catch {
         // Storage unavailable — asking again is the safe side.
       }
 
-      if (!cancelled) {
-        setHasInstaller(Capacitor.isPluginAvailable('AppUpdate'));
-        setShow(true);
-      }
+      setHasInstaller(Capacitor.isPluginAvailable('AppUpdate'));
+      setShow(true);
+    };
+
+    check().catch(() => {});
+
+    (async () => {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) return;
+      const { App } = await import('@capacitor/app');
+      const handle = await App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) void check();
+      });
+      remove = () => { void handle.remove(); };
     })().catch(() => {});
 
     return () => {
       cancelled = true;
+      remove?.();
     };
   }, []);
 

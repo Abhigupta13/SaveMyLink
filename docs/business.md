@@ -22,7 +22,7 @@ There is no billing, no plan, and no paywall in the app.
 
 ## The cost that will force a price
 
-Gemini's free tier is a shared ceiling, not a gentle throttle. One key serves every user. MOM extraction and Jarvis spend from the same pool. Jarvis is capped at 5 questions per person per day so one person cannot empty the pool before lunch (`src/lib/jarvisLimit.ts`). When the pool is empty, everyone hears that it is empty.
+Gemini's free tier is a shared ceiling, not a gentle throttle. One key serves every user. MOM extraction and Jarvis spend from the same pool. Jarvis allows up to 100 questions per person per day as a runaway fuse (`src/lib/jarvisLimit.ts`); the shared keys bind first for a small house. When the pool is empty, everyone hears that it is empty.
 
 That cap is a bridge. It is not a business model. Pricing has to be decided before a Play Store listing, because a public install multiplies the number of people on those keys.
 

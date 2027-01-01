@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="jarvis"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/jarvis_shortcut_short"
+        android:shortcutLongLabel="@string/jarvis_shortcut_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.allyouneed.app"
+            android:targetClass="com.allyouneed.app.MainActivity"
+            android:data="com.allyouneed.app://jarvis" />
+    </shortcut>
+</shortcuts>

@@ -3,6 +3,8 @@ package com.allyouneed.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -162,12 +164,18 @@ public final class ApkInstaller {
             listener.onError("NEED_INSTALL_PERMISSION");
             return;
         }
+        String stale = staleDownloadReason(activity, apk);
+        if (stale != null) {
+            listener.onError(stale);
+            return;
+        }
         try {
             String authority = activity.getPackageName() + ".fileprovider";
             Uri uri = FileProvider.getUriForFile(activity, authority, apk);
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, "application/vnd.android.package-archive");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
             listener.onInstallPrompt();
         } catch (RuntimeException e) {
@@ -197,8 +205,10 @@ public final class ApkInstaller {
         URL url = new URL(urlString);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setInstanceFollowRedirects(true);
+        conn.setUseCaches(false);
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(120_000);
+        conn.setRequestProperty("Cache-Control", "no-cache");
         String cookie = CookieManager.getInstance().getCookie(urlString);
         if (cookie != null) {
             conn.setRequestProperty("Cookie", cookie);
@@ -239,5 +249,39 @@ public final class ApkInstaller {
         }
         listener.onProgress(100);
         return out;
+    }
+
+    /**
+     * Installing an APK whose versionCode is not higher than the one already on the phone looks
+     * like success on some devices (the sheet says Installed) and changes nothing, so the in-app
+     * banner stays up. Refuse that file instead of sending people through uninstall.
+     */
+    static String staleDownloadReason(Context context, File apk) {
+        PackageManager pm = context.getPackageManager();
+        PackageInfo incoming = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (incoming == null || incoming.packageName == null) {
+            return "That download is not an installable app. Try again from the download page.";
+        }
+        if (!incoming.packageName.equals(context.getPackageName())) {
+            return "That file is a different app. Download the update from ALL you need.";
+        }
+        long incomingCode = packageVersionCode(incoming);
+        try {
+            PackageInfo installed = pm.getPackageInfo(context.getPackageName(), 0);
+            if (incomingCode <= packageVersionCode(installed)) {
+                return "This file is not newer than the app already on your phone. The download page still has the old APK.";
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            // First install of this package — any positive code is fine.
+        }
+        return null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long packageVersionCode(PackageInfo info) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return info.getLongVersionCode();
+        }
+        return info.versionCode;
     }
 }

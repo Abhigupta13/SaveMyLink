@@ -20,6 +20,10 @@ import { markIntro } from '@/actions/intro';
 import { formatTime, formatDay } from '@/lib/time';
 import { ownsItsFrame } from '@/lib/nav';
 import { useNavIntent } from '@/components/NavIntentContext';
+import {
+  JARVIS_HIGHPASS_HZ, JARVIS_MIC_CONSTRAINTS, jarvisSpeechDetected, meterSpeech,
+} from '@/lib/jarvisMic';
+import { isJarvisLaunchUrl } from '@/lib/jarvisLaunch';
 
 type Mode = 'idle' | 'capturing';
 type Tab = 'chat' | 'sessions';
@@ -489,13 +493,29 @@ export default function JarvisWidget() {
     if (heldWritesRef.current.length) clearHeldAuto();
     micBusy.current = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : undefined });
+      const stream = await navigator.mediaDevices.getUserMedia(JARVIS_MIC_CONSTRAINTS);
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const source = ctx.createMediaStreamSource(stream);
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = JARVIS_HIGHPASS_HZ;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      const recordDest = ctx.createMediaStreamDestination();
+      source.connect(highpass);
+      highpass.connect(analyser);
+      highpass.connect(recordDest);
+
+      const recordStream = recordDest.stream;
+      const rec = new MediaRecorder(recordStream, {
+        mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : undefined,
+      });
       chunksRef.current = [];
       rec.ondataavailable = e => { if (e.data.size) chunksRef.current.push(e.data); };
       rec.onstop = async () => {
         micBusy.current = false;
         stream.getTracks().forEach(t => t.stop());
+        recordStream.getTracks().forEach(t => t.stop());
         setModeBoth('idle');
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
         if (blob.size < 1200) { setQ(''); return; }
@@ -517,22 +537,11 @@ export default function JarvisWidget() {
       setModeBoth('capturing');
       rec.start();
 
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(analyser);
       const buf = new Uint8Array(analyser.fftSize);
       const startedAt = Date.now();
       let quietSince: number | null = null;
       let spoke = false;
 
-      /* Close the AudioContext on EVERY way out of the loop, exactly once.
-         Only the `rec.state !== 'recording'` branch used to close it — and that branch was
-         unreachable, because all three normal exits below call rec.stop() and return without
-         scheduling another tick, so nothing ever looked at rec.state again. One context leaked per
-         voice question. Chrome caps a page at six concurrent AudioContexts, so the seventh
-         `new AudioContext()` threw, fell into the outer catch, and told the user "Microphone is not
-         available." — a microphone fault message for a resource leak, after about six questions. */
       let released = false;
       const release = () => {
         if (released) return;
@@ -543,12 +552,11 @@ export default function JarvisWidget() {
       const tick = () => {
         if (rec.state !== 'recording') { release(); return; }
         analyser.getByteTimeDomainData(buf);
-        let peak = 0;
-        for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+        const { peak, rms } = meterSpeech(buf);
         const now = Date.now();
-        if (peak > 6) { spoke = true; quietSince = null; } else if (quietSince === null) quietSince = now;
+        if (jarvisSpeechDetected(peak, rms)) { spoke = true; quietSince = null; }
+        else if (quietSince === null) quietSince = now;
 
-        // Stop only after speech + silence, or a long cap — never for "no speech yet"
         if (spoke && quietSince && now - startedAt > MIN_SPEECH_MS && now - quietSince > SILENCE_MS) { rec.stop(); release(); return; }
         if (now - startedAt > MAX_RECORD_MS) { rec.stop(); release(); return; }
         requestAnimationFrame(tick);
@@ -648,6 +656,31 @@ export default function JarvisWidget() {
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('jarvis:open', onOpen); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPanel, closePanel]);
+
+  // Android launcher shortcut: com.allyouneed.app://jarvis
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    let disposed = false;
+    let remove: (() => void) | undefined;
+
+    const tryLaunch = (url: string) => {
+      if (disposed || !isJarvisLaunchUrl(url) || openRef.current) return;
+      openPanel();
+    };
+
+    const attach = async () => {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) return;
+      const { App } = await import('@capacitor/app');
+      const launch = await App.getLaunchUrl();
+      if (launch?.url) tryLaunch(launch.url);
+      const handle = await App.addListener('appUrlOpen', ({ url }) => tryLaunch(url));
+      remove = () => { void handle.remove(); };
+    };
+
+    attach().catch(() => {});
+    return () => { disposed = true; remove?.(); };
+  }, [status, openPanel]);
 
   // ---------- saved chats ----------
   const showSessions = () => {

@@ -77,8 +77,9 @@ Floating assistant (`JarvisWidget`) on signed-in screens except auth and the sus
 - Can save a link, navigate, and create or update records.
 - Writes that touch a shared project ask for confirmation first. Personal writes do not. The confirm step can be turned off in Profile (`jarvisConfirmShared`, default on).
 - "How do I…?" loads the in-app manual (`src/lib/manual.ts`) only for those questions.
-- Voice questions are transcribed, then answered.
-- Five questions per person per calendar day in their timezone. Admins are exempt. When the shared Gemini pool is empty, the message says so.
+- Voice questions are transcribed, then answered. On the phone app, the mic uses the browser’s echo cancellation and noise suppression so fan and room hum are less likely to be transcribed as speech.
+- One hundred questions per person per calendar day in their timezone (a fuse against runaway loops). Admins are exempt. Everyone still shares the founder’s free Gemini and Groq keys — when that shared pool is empty, the message says so.
+- On Android, long-press the app icon and tap **Ask Jarvis** to open the assistant already listening (not always-on; nothing listens while the app is force-stopped).
 - While Private Safe is locked, Jarvis does not see private personal content. Jarvis never receives card numbers, even when the safe is open.
 
 ## Profile, privacy pages, admin

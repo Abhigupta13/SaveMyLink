@@ -5,7 +5,7 @@ Two product versions, plus this log.
 | Track | Bump when | Source of truth |
 | --- | --- | --- |
 | Web | You intentionally cut a web release | `package.json` `version` (now `0.1.0`) |
-| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `10` / `1.6.3`) |
+| Android | Native shell, plugins, or `capacitor.config.ts` change and you ship an APK | `versionCode` / `versionName` in `android/app/build.gradle`, mirrored in `src/lib/appRelease.ts` (now `11` / `1.7.0`) |
 | Docs | Any behavior, access, architecture, or strategy change | A bullet under Unreleased, below |
 
 Web deploys do not bump the Android version. People already on 1.3 receive server and UI changes the moment Vercel finishes. They only need a new APK when the shell itself changes. The in-app banner compares `versionCode`, not the version name.
@@ -18,6 +18,8 @@ When you actually bump `package.json` or the Android pair, move the relevant Unr
 
 ## Unreleased
 
+- 1 Jan 2027 — In-app APK update refuses a file that is not newer than the installed app, and the banner re-checks on resume so a successful install hides it. Updated `docs/access.md`.
+- 1 Jan 2027 — Jarvis: quieter phone voice (browser AEC/NS on the Whisper path), Android long-press **Ask Jarvis** shortcut (`com.allyouneed.app://jarvis`), daily cap 100 per user (APK `11` / `1.7.0`). Updated `docs/features.md`, `docs/tech.md`, `docs/access.md`, and `docs/business.md`.
 - 28 Dec 2026 — `CAP_SERVER_URL` accepts `http://localhost` so a USB phone can run the Android app against the local dev server; published builds are unchanged. Updated `docs/tech.md`.
 - 28 Dec 2026 — Save from SMS redesign: Inbox/Saved tabs, instant save to account (`SavedSms`), swipe + undo, optional convert from Saved. Updated `docs/features.md`, `docs/access.md`, and `docs/tech.md`.
 - 28 Dec 2026 — Android Google sign-in uses the Play Services account sheet (ID token + `google-id-token`); `server.url` loads the live site so native plugins work (APK `10` / `1.6.3`). Updated `docs/features.md`, `docs/tech.md`, and `docs/access.md`.

@@ -12,8 +12,8 @@
  * Pure and import-free so scripts/self-check.mjs can run it under plain node.
  */
 
-/** Deliberately one number, deliberately low. Raise it the day someone is paying for the keys. */
-export const JARVIS_DAILY_LIMIT = 5;
+/** One number in one place. High enough for a small house; shared API keys are still the real wall. */
+export const JARVIS_DAILY_LIMIT = 100;
 
 const DEFAULT_TZ = 'Asia/Kolkata';
 
